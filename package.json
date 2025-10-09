@@ -1,0 +1,12 @@
+{
+  "name": "solarmatch-backend",
+  "version": "1.0.0",
+  "description": "SolarMatch Backend Commit Script",
+  "type": "module",
+  "scripts": {
+    "commit": "node commit.mjs"
+  },
+  "dependencies": {
+    "inquirer": "^9.2.12"
+  }
+}

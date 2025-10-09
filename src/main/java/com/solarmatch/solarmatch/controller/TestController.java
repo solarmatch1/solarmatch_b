@@ -1,6 +1,7 @@
 package com.solarmatch.solarmatch.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,6 +18,18 @@ public class TestController {
 
     @Autowired
     private DataSource dataSource;
+    
+    @Value("${aws.ses.access-key}")
+    private String awsAccessKey;
+    
+    @Value("${aws.ses.secret-key}")
+    private String awsSecretKey;
+    
+    @Value("${aws.ses.region}")
+    private String awsRegion;
+    
+    @Value("${aws.ses.from-email}")
+    private String fromEmail;
 
     @GetMapping("/database")
     public Map<String, Object> testDatabaseConnection() {
@@ -62,5 +75,33 @@ public class TestController {
         result.put("status", "UP");
         result.put("application", "SolarMatch API");
         return result;
+    }
+    
+    @GetMapping("/aws-config")
+    public Map<String, Object> testAwsConfig() {
+        Map<String, Object> result = new HashMap<>();
+        
+        // 보안을 위해 일부만 표시
+        result.put("accessKey", maskString(awsAccessKey));
+        result.put("secretKey", maskString(awsSecretKey));
+        result.put("region", awsRegion);
+        result.put("fromEmail", fromEmail);
+        
+        // 실제 로드된 값 확인 (기본값인지 체크)
+        result.put("isAccessKeyDefault", "your-access-key".equals(awsAccessKey));
+        result.put("isSecretKeyDefault", "your-secret-key".equals(awsSecretKey));
+        
+        // 환경 변수 직접 확인
+        result.put("envAccessKey", maskString(System.getenv("AWS_SES_ACCESS_KEY")));
+        result.put("envSecretKey", maskString(System.getenv("AWS_SES_SECRET_KEY")));
+        
+        return result;
+    }
+    
+    private String maskString(String value) {
+        if (value == null || value.length() < 8) {
+            return "***" + (value != null ? value.substring(Math.max(0, value.length() - 3)) : "null");
+        }
+        return value.substring(0, 4) + "***" + value.substring(value.length() - 4);
     }
 }

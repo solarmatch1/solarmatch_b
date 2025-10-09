@@ -36,3 +36,14 @@ logs/
 
 # Spring Boot
 spring-boot-*.log
+
+# Documentation
+AWS_SES_SETUP_GUIDE.md
+README_EMAIL_VERIFICATION.md
+
+# Test files
+test-api.http
+
+# Node.js
+node_modules/
+package-lock.json
