@@ -4,7 +4,7 @@ FROM eclipse-temurin:17-jdk-alpine
 WORKDIR /app
 
 # GitHub Actions에서 빌드된 jar 파일 복사
-COPY target/*.jar app.jar
+COPY app.jar app.jar
 
 # 포트 노출 (Spring Boot 기본 8080)
 EXPOSE 8080

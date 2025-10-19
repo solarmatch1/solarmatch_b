@@ -24,19 +24,25 @@ jobs:
       - name: Build with Maven
         run: mvn clean package -DskipTests
 
-      # 4. EC2에 JAR + Dockerfile 업로드
+      # 4. 배포 디렉토리 준비
+      - name: Prepare deployment files
+        run: |
+          mkdir -p deploy
+          cp target/*.jar deploy/app.jar
+          cp Dockerfile deploy/
+
+      # 5. EC2에 파일 업로드
       - name: Upload files to EC2
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: |
-            target/*.jar
-            Dockerfile
+          source: "deploy/*"
           target: /home/ubuntu/app
+          strip_components: 1
 
-      # 5. EC2에서 Docker 빌드 및 실행
+      # 6. EC2에서 Docker 빌드 및 실행
       - name: Deploy on EC2
         uses: appleboy/ssh-action@v1.1.0
         with:
