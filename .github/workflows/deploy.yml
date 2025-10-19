@@ -20,9 +20,9 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      # 3. Gradle 빌드
-      - name: Build with Gradle
-        run: ./gradlew clean build -x test
+      # 3. Maven 빌드
+      - name: Build with Maven
+        run: mvn clean package -DskipTests
 
       # 4. EC2에 JAR + Dockerfile 업로드
       - name: Upload files to EC2
@@ -32,7 +32,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           source: |
-            build/libs/*.jar
+            target/*.jar
             Dockerfile
           target: /home/ubuntu/app
 
