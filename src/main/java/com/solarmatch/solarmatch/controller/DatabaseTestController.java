@@ -1,5 +1,7 @@
 package com.solarmatch.solarmatch.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,8 +14,10 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/dbtest")
+@Tag(name = "데이터베이스 진단", description = "데이터베이스 연결 상세 진단 API (개발용)")
 public class DatabaseTestController {
 
+    @Operation(summary = "[개발용] 직접 DB 연결 테스트", description = "JDBC로 직접 데이터베이스에 연결하여 테스트합니다.")
     @GetMapping("/direct")
     public Map<String, Object> testDirectConnection() {
         Map<String, Object> result = new HashMap<>();
@@ -53,6 +57,7 @@ public class DatabaseTestController {
         return result;
     }
     
+    @Operation(summary = "[개발용] 시스템 정보 조회", description = "서버의 시스템 정보를 조회합니다.")
     @GetMapping("/info")
     public Map<String, Object> getConnectionInfo() {
         Map<String, Object> result = new HashMap<>();

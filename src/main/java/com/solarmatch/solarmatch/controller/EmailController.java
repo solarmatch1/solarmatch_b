@@ -4,6 +4,9 @@ import com.solarmatch.solarmatch.dto.ApiResponse;
 import com.solarmatch.solarmatch.dto.EmailVerificationRequest;
 import com.solarmatch.solarmatch.dto.EmailVerifyCodeRequest;
 import com.solarmatch.solarmatch.service.EmailService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/email")
 @RequiredArgsConstructor
 @Slf4j
+@Tag(name = "이메일 인증", description = "이메일 인증 관련 API")
 public class EmailController {
     
     private final EmailService emailService;
@@ -20,6 +24,7 @@ public class EmailController {
     /**
      * 이메일 인증 코드 전송
      */
+    @Operation(summary = "이메일 인증 코드 전송", description = "입력한 이메일로 6자리 인증 코드를 전송합니다.")
     @PostMapping("/send-verification")
     public ResponseEntity<ApiResponse<Void>> sendVerificationEmail(
             @RequestBody EmailVerificationRequest request) {
@@ -36,6 +41,7 @@ public class EmailController {
     /**
      * 인증 코드 확인
      */
+    @Operation(summary = "인증 코드 확인", description = "이메일로 받은 인증 코드를 확인합니다.")
     @PostMapping("/verify-code")
     public ResponseEntity<ApiResponse<Void>> verifyCode(
             @RequestBody EmailVerifyCodeRequest request) {
@@ -61,9 +67,10 @@ public class EmailController {
     /**
      * 이메일 인증 상태 확인
      */
+    @Operation(summary = "이메일 인증 상태 확인", description = "이메일이 인증되었는지 확인합니다.")
     @GetMapping("/check-verification")
     public ResponseEntity<ApiResponse<Boolean>> checkVerification(
-            @RequestParam String email) {
+            @Parameter(description = "확인할 이메일 주소") @RequestParam String email) {
         try {
             boolean isVerified = emailService.isEmailVerified(email);
             return ResponseEntity.ok(
@@ -82,6 +89,7 @@ public class EmailController {
     /**
      * 만료된 인증 코드 정리 (관리자용 또는 스케줄러용)
      */
+    @Operation(summary = "만료된 인증 코드 정리", description = "만료된 인증 코드를 데이터베이스에서 삭제합니다.")
     @DeleteMapping("/cleanup-expired")
     public ResponseEntity<ApiResponse<Void>> cleanupExpiredVerifications() {
         try {
@@ -97,9 +105,10 @@ public class EmailController {
     /**
      * 개발용: 이메일로 저장된 인증 코드 조회
      */
+    @Operation(summary = "[개발용] 인증 코드 조회", description = "개발/테스트용으로 저장된 인증 코드를 조회합니다.")
     @GetMapping("/debug/get-code")
     public ResponseEntity<ApiResponse<String>> getVerificationCode(
-            @RequestParam String email) {
+            @Parameter(description = "조회할 이메일 주소") @RequestParam String email) {
         try {
             String code = emailService.getVerificationCodeForDebug(email);
             if (code != null) {
