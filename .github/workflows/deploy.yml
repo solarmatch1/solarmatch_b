@@ -1,0 +1,54 @@
+name: Spring Boot CI/CD with Nginx & HTTPS
+
+on:
+  push:
+    branches: [master]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 코드 체크아웃
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. JDK 세팅
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      # 3. Gradle 빌드
+      - name: Build with Gradle
+        run: ./gradlew clean build -x test
+
+      # 4. EC2에 JAR + Dockerfile 업로드
+      - name: Upload files to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: |
+            build/libs/*.jar
+            Dockerfile
+          target: /home/ubuntu/app
+
+      # 5. EC2에서 Docker 빌드 및 실행
+      - name: Deploy on EC2
+        uses: appleboy/ssh-action@v1.1.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /home/ubuntu/app
+            docker stop spring || true
+            docker rm spring || true
+            docker rmi ${{ secrets.DOCKER_IMAGE_NAME }} || true
+            docker build -t ${{ secrets.DOCKER_IMAGE_NAME }} .
+            docker run -d --name spring -p 8080:8080 \
+              -e SPRING_PROFILES_ACTIVE=${{ secrets.SPRING_PROFILE }} \
+              ${{ secrets.DOCKER_IMAGE_NAME }}
