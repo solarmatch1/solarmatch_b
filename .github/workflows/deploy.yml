@@ -42,7 +42,7 @@ jobs:
           target: /home/ubuntu/app
           strip_components: 1
 
-      # 6. EC2에서 Docker 빌드 및 실행
+      # 6. EC2에서 Docker 빌드 및 실행 (Nginx 리버스 프록시용)
       - name: Deploy on EC2
         uses: appleboy/ssh-action@v1.1.0
         with:
@@ -51,10 +51,24 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             cd /home/ubuntu/app
+
+            # 기존 컨테이너 정리
             docker stop spring || true
             docker rm spring || true
             docker rmi ${{ secrets.DOCKER_IMAGE_NAME }} || true
+
+            # Docker 이미지 빌드
             docker build -t ${{ secrets.DOCKER_IMAGE_NAME }} .
-            docker run -d --name spring -p 8080:8080 \
+
+            # Docker 컨테이너 실행 (localhost만 접근 가능, Nginx를 통해서만 외부 접근)
+            docker run -d --name spring \
+              --restart unless-stopped \
+              -p 127.0.0.1:8080:8080 \
               -e SPRING_PROFILES_ACTIVE=${{ secrets.SPRING_PROFILE }} \
               ${{ secrets.DOCKER_IMAGE_NAME }}
+
+            # 컨테이너 상태 확인
+            docker ps | grep spring
+
+            # Nginx 설정 테스트 및 재시작
+            sudo nginx -t && sudo systemctl reload nginx || echo "Nginx not configured or already running"
