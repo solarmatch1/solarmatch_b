@@ -148,8 +148,8 @@ public class SmsService {
             return false;
         }
         
-        // 유효 기간 확인 (1시간)
-        return verification.get().getCreatedAt().plusHours(1).isAfter(java.time.LocalDateTime.now());
+        // 유효 기간 확인 (10분)
+        return verification.get().getCreatedAt().plusMinutes(10).isAfter(java.time.LocalDateTime.now());
     }
     
     /**

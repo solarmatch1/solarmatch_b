@@ -38,12 +38,7 @@ logs/
 spring-boot-*.log
 
 # Documentation
-AWS_SES_SETUP_GUIDE.md
-AWS_SMS_SETUP_GUIDE.md
-SWAGGER_GUIDE.md
-SIGNUP_API_GUIDE.md
-README_EMAIL_VERIFICATION.md
-EC2_SETUP.md
+docs/
 
 # Test files
 test-api.http

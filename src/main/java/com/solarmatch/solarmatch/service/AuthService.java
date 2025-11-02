@@ -1,5 +1,7 @@
 package com.solarmatch.solarmatch.service;
 
+import com.solarmatch.solarmatch.dto.FindAccountRequest;
+import com.solarmatch.solarmatch.dto.FindAccountResponse;
 import com.solarmatch.solarmatch.dto.SignupRequest;
 import com.solarmatch.solarmatch.dto.SignupResponse;
 import com.solarmatch.solarmatch.entity.User;
@@ -13,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -45,8 +49,8 @@ public class AuthService {
             throw new IllegalArgumentException("이메일 인증이 완료되지 않았습니다.");
         }
         
-        // 인증 유효 기간 확인 (1시간)
-        if (emailVerification.get().getCreatedAt().plusHours(1).isBefore(LocalDateTime.now())) {
+        // 인증 유효 기간 확인 (10분)
+        if (emailVerification.get().getCreatedAt().plusMinutes(10).isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("이메일 인증이 만료되었습니다. 다시 인증해주세요.");
         }
         
@@ -59,8 +63,8 @@ public class AuthService {
             throw new IllegalArgumentException("전화번호 인증이 완료되지 않았습니다.");
         }
         
-        // 인증 유효 기간 확인 (1시간)
-        if (phoneVerification.get().getCreatedAt().plusHours(1).isBefore(LocalDateTime.now())) {
+        // 인증 유효 기간 확인 (10분)
+        if (phoneVerification.get().getCreatedAt().plusMinutes(10).isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("전화번호 인증이 만료되었습니다. 다시 인증해주세요.");
         }
         
@@ -89,6 +93,104 @@ public class AuthService {
                 .phone(savedUser.getPhone())
                 .createdAt(savedUser.getCreatedAt())
                 .build();
+    }
+    
+    /**
+     * 계정 찾기 (이름 + 휴대폰번호) - 여러 개 반환 가능
+     */
+    public List<FindAccountResponse> findAccount(FindAccountRequest request) {
+        
+        // 1. 입력값 검증
+        if (request.getName() == null || request.getName().trim().isEmpty()) {
+            throw new IllegalArgumentException("이름을 입력해주세요.");
+        }
+        
+        if (request.getPhoneNumber() == null || request.getPhoneNumber().trim().isEmpty()) {
+            throw new IllegalArgumentException("휴대폰번호를 입력해주세요.");
+        }
+        
+        // 2. 휴대폰 인증 여부 확인
+        var phoneVerification = smsVerificationRepository.findTopByPhoneNumberOrderByCreatedAtDesc(request.getPhoneNumber());
+        if (phoneVerification.isEmpty() || !phoneVerification.get().getIsVerified()) {
+            throw new IllegalArgumentException("휴대폰 인증이 완료되지 않았습니다.");
+        }
+        
+        // 인증 유효 기간 확인 (10분)
+        if (phoneVerification.get().getCreatedAt().plusMinutes(10).isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("휴대폰 인증이 만료되었습니다. 다시 인증해주세요.");
+        }
+        
+        // 3. 사용자 조회 (이름 + 휴대폰번호) - 여러 개 가능 (카카오/로컬)
+        List<User> users = userRepository.findByNameAndPhone(
+            request.getName().trim(), 
+            request.getPhoneNumber().trim()
+        );
+        
+        if (users.isEmpty()) {
+            throw new IllegalArgumentException("일치하는 계정을 찾을 수 없습니다.");
+        }
+        
+        // 4. 탈퇴하지 않은 계정만 필터링
+        List<User> activeUsers = users.stream()
+            .filter(user -> user.getDeletedAt() == null)
+            .collect(Collectors.toList());
+        
+        if (activeUsers.isEmpty()) {
+            throw new IllegalArgumentException("일치하는 계정을 찾을 수 없습니다. (모두 탈퇴한 계정)");
+        }
+        
+        log.info("계정 찾기 완료: name={}, phone={}, count={}", 
+            request.getName(), maskPhoneNumber(request.getPhoneNumber()), activeUsers.size());
+        
+        // 5. 응답 생성 (여러 개)
+        return activeUsers.stream()
+            .map(user -> FindAccountResponse.builder()
+                .maskedEmail(maskEmail(user.getEmail()))
+                .provider(user.getProvider().name())  // LOCAL, KAKAO (대문자)
+                .createdAt(user.getCreatedAt())
+                .build())
+            .collect(Collectors.toList());
+    }
+    
+    /**
+     * 이메일 마스킹 처리
+     * 예: test@example.com -> te**@example.com
+     *     verylongemail@gmail.com -> very*****@gmail.com
+     */
+    private String maskEmail(String email) {
+        if (email == null || !email.contains("@")) {
+            return "***";
+        }
+        
+        String[] parts = email.split("@");
+        String localPart = parts[0];  // @ 앞부분
+        String domain = parts[1];     // @ 뒷부분
+        
+        int length = localPart.length();
+        String masked;
+        
+        if (length <= 2) {
+            // 2글자 이하: 전부 마스킹
+            masked = "*".repeat(length);
+        } else if (length <= 4) {
+            // 3~4글자: 앞 2글자만 보여주기
+            masked = localPart.substring(0, 2) + "*".repeat(length - 2);
+        } else {
+            // 5글자 이상: 앞 4글자만 보여주기
+            masked = localPart.substring(0, 4) + "*".repeat(length - 4);
+        }
+        
+        return masked + "@" + domain;
+    }
+    
+    /**
+     * 휴대폰번호 마스킹 (로그용)
+     */
+    private String maskPhoneNumber(String phone) {
+        if (phone == null || phone.length() < 4) {
+            return "***";
+        }
+        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
     }
     
     /**
