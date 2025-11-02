@@ -32,28 +32,22 @@ public class SmsService {
     @Transactional
     public String sendVerificationSms(String phoneNumber) {
         try {
-            // 전화번호 정규화 (010XXXXXXXX -> +8210XXXXXXXX)
-            String normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
-            
-            // 기존 인증 코드 확인 및 삭제
-            Optional<SmsVerification> existingVerification = smsVerificationRepository.findByPhoneNumber(normalizedPhoneNumber);
-            existingVerification.ifPresent(smsVerificationRepository::delete);
-            
-            // 6자리 인증 코드 생성
+            // 6자리 인증 코드 생성 (기존 레코드는 삭제하지 않고 새로 추가 - 이력 보관)
             String code = generateVerificationCode();
             
-            // 인증 정보 저장
+            // 인증 정보 저장 (DB에는 원본 형식으로 저장)
             SmsVerification smsVerification = SmsVerification.builder()
-                    .phoneNumber(normalizedPhoneNumber)
+                    .phoneNumber(phoneNumber)
                     .code(code)
                     .build();
             
             smsVerificationRepository.save(smsVerification);
             
-            // SMS 전송
+            // SMS 전송 (AWS SNS는 국제 형식 필요)
+            String normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
             sendSms(normalizedPhoneNumber, code);
             
-            log.info("SMS 인증 코드 전송 완료: {}", maskPhoneNumber(normalizedPhoneNumber));
+            log.info("SMS 인증 코드 전송 완료: {}", maskPhoneNumber(phoneNumber));
             return "SMS 인증 코드가 전송되었습니다.";
             
         } catch (IllegalArgumentException e) {
@@ -111,14 +105,12 @@ public class SmsService {
      */
     @Transactional
     public boolean verifyCode(String phoneNumber, String code) {
-        // 전화번호 정규화
-        String normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
-        
+        // DB 조회 (원본 형식으로 저장되어 있음)
         Optional<SmsVerification> verificationOpt = 
-                smsVerificationRepository.findByPhoneNumberAndCode(normalizedPhoneNumber, code);
+                smsVerificationRepository.findByPhoneNumberAndCode(phoneNumber, code);
         
         if (verificationOpt.isEmpty()) {
-            log.warn("SMS 인증 실패: 전화번호 또는 코드 불일치 - {}", maskPhoneNumber(normalizedPhoneNumber));
+            log.warn("SMS 인증 실패: 전화번호 또는 코드 불일치 - {}", maskPhoneNumber(phoneNumber));
             return false;
         }
         
@@ -126,14 +118,14 @@ public class SmsService {
         
         // 만료 시간 확인
         if (LocalDateTime.now().isAfter(verification.getExpiresAt())) {
-            log.warn("SMS 인증 실패: 코드 만료 - {}", maskPhoneNumber(normalizedPhoneNumber));
+            log.warn("SMS 인증 실패: 코드 만료 - {}", maskPhoneNumber(phoneNumber));
             smsVerificationRepository.delete(verification);
             return false;
         }
         
         // 이미 인증된 경우
         if (verification.getIsVerified()) {
-            log.info("이미 인증된 전화번호 - {}", maskPhoneNumber(normalizedPhoneNumber));
+            log.info("이미 인증된 전화번호 - {}", maskPhoneNumber(phoneNumber));
             return true;
         }
         
@@ -141,7 +133,7 @@ public class SmsService {
         verification.setIsVerified(true);
         smsVerificationRepository.save(verification);
         
-        log.info("SMS 인증 완료 - {}", maskPhoneNumber(normalizedPhoneNumber));
+        log.info("SMS 인증 완료 - {}", maskPhoneNumber(phoneNumber));
         return true;
     }
     
@@ -150,9 +142,14 @@ public class SmsService {
      */
     @Transactional(readOnly = true)
     public boolean isPhoneNumberVerified(String phoneNumber) {
-        // 전화번호 정규화
-        String normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
-        return smsVerificationRepository.existsByPhoneNumberAndIsVerifiedTrue(normalizedPhoneNumber);
+        // 최신 인증 레코드 확인 (원본 형식으로 조회)
+        var verification = smsVerificationRepository.findTopByPhoneNumberOrderByCreatedAtDesc(phoneNumber);
+        if (verification.isEmpty() || !verification.get().getIsVerified()) {
+            return false;
+        }
+        
+        // 유효 기간 확인 (1시간)
+        return verification.get().getCreatedAt().plusHours(1).isAfter(java.time.LocalDateTime.now());
     }
     
     /**
@@ -228,14 +225,12 @@ public class SmsService {
      */
     @Transactional(readOnly = true)
     public String getVerificationCodeForDebug(String phoneNumber) {
-        // 전화번호 정규화
-        String normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
-        
-        Optional<SmsVerification> verification = smsVerificationRepository.findByPhoneNumber(normalizedPhoneNumber);
+        // 최신 인증 레코드 조회 (원본 형식으로 조회)
+        Optional<SmsVerification> verification = smsVerificationRepository.findTopByPhoneNumberOrderByCreatedAtDesc(phoneNumber);
         if (verification.isPresent()) {
             SmsVerification sv = verification.get();
             log.info("디버그: 전화번호 {} 의 코드: {}, 만료시간: {}, 인증여부: {}", 
-                    maskPhoneNumber(normalizedPhoneNumber), sv.getCode(), sv.getExpiresAt(), sv.getIsVerified());
+                    maskPhoneNumber(phoneNumber), sv.getCode(), sv.getExpiresAt(), sv.getIsVerified());
             return sv.getCode();
         }
         return null;

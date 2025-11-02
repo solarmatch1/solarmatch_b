@@ -12,6 +12,8 @@ public interface SmsVerificationRepository extends JpaRepository<SmsVerification
     
     Optional<SmsVerification> findByPhoneNumber(String phoneNumber);
     
+    Optional<SmsVerification> findTopByPhoneNumberOrderByCreatedAtDesc(String phoneNumber);
+    
     Optional<SmsVerification> findByPhoneNumberAndCode(String phoneNumber, String code);
     
     boolean existsByPhoneNumberAndIsVerifiedTrue(String phoneNumber);

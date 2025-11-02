@@ -55,7 +55,7 @@ public class SmsController {
     /**
      * SMS 인증 코드 검증
      */
-    @PostMapping("/verify")
+    @PostMapping("/verify-code")
     @Operation(
         summary = "SMS 인증 코드 검증", 
         description = "전화번호와 인증 코드를 확인하여 인증을 완료합니다.\n\n" +

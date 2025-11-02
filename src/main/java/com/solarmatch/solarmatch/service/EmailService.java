@@ -48,11 +48,7 @@ public class EmailService {
     @Transactional
     public String sendVerificationEmail(String toEmail) {
         try {
-            // 기존 인증 코드 확인 및 삭제
-            Optional<EmailVerification> existingVerification = emailVerificationRepository.findByEmail(toEmail);
-            existingVerification.ifPresent(emailVerificationRepository::delete);
-            
-            // 6자리 인증 코드 생성
+            // 6자리 인증 코드 생성 (기존 레코드는 삭제하지 않고 새로 추가 - 이력 보관)
             String code = generateVerificationCode();
             
             // 인증 정보 저장
@@ -209,7 +205,8 @@ public class EmailService {
      */
     @Transactional(readOnly = true)
     public String getVerificationCodeForDebug(String email) {
-        Optional<EmailVerification> verification = emailVerificationRepository.findByEmail(email);
+        // 최신 인증 레코드 조회
+        Optional<EmailVerification> verification = emailVerificationRepository.findTopByEmailOrderByCreatedAtDesc(email);
         if (verification.isPresent()) {
             EmailVerification ev = verification.get();
             log.info("디버그: 이메일 {} 의 코드: {}, 만료시간: {}, 인증여부: {}", 

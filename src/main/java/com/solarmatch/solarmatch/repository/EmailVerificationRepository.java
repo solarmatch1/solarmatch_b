@@ -12,6 +12,8 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
     
     Optional<EmailVerification> findByEmail(String email);
     
+    Optional<EmailVerification> findTopByEmailOrderByCreatedAtDesc(String email);
+    
     Optional<EmailVerification> findByEmailAndCode(String email, String code);
     
     void deleteByExpiresAtBefore(LocalDateTime dateTime);
