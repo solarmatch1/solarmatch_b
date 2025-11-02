@@ -33,6 +33,18 @@ public class TestController {
     
     @Value("${aws.ses.from-email}")
     private String fromEmail;
+    
+    @Value("${aws.sns.access-key}")
+    private String awsSnsAccessKey;
+    
+    @Value("${aws.sns.secret-key}")
+    private String awsSnsSecretKey;
+    
+    @Value("${aws.sns.region}")
+    private String awsSnsRegion;
+    
+    @Value("${aws.sns.sender-id}")
+    private String awsSnsSenderId;
 
     @Operation(summary = "데이터베이스 연결 테스트", description = "RDS MySQL 데이터베이스 연결 상태를 확인합니다.")
     @GetMapping("/database")
@@ -100,6 +112,34 @@ public class TestController {
         // 환경 변수 직접 확인
         result.put("envAccessKey", maskString(System.getenv("AWS_SES_ACCESS_KEY")));
         result.put("envSecretKey", maskString(System.getenv("AWS_SES_SECRET_KEY")));
+        
+        return result;
+    }
+    
+    @Operation(summary = "AWS SNS 설정 확인", description = "AWS SNS SMS 서비스 설정 상태를 확인합니다.")
+    @GetMapping("/aws-sns-config")
+    public Map<String, Object> testAwsSnsConfig() {
+        Map<String, Object> result = new HashMap<>();
+        
+        // 보안을 위해 일부만 표시
+        result.put("accessKey", maskString(awsSnsAccessKey));
+        result.put("secretKey", maskString(awsSnsSecretKey));
+        result.put("region", awsSnsRegion);
+        result.put("senderId", awsSnsSenderId);
+        
+        // 실제 로드된 값 확인 (기본값인지 체크)
+        result.put("isAccessKeyDefault", "your-access-key".equals(awsSnsAccessKey));
+        result.put("isSecretKeyDefault", "your-secret-key".equals(awsSnsSecretKey));
+        
+        // 중요: 리전 확인
+        result.put("isRegionUsEast1", "us-east-1".equals(awsSnsRegion));
+        result.put("regionWarning", awsSnsRegion.startsWith("ap-") ? 
+            "경고: 아시아 리전은 SMS를 지원하지 않습니다. us-east-1을 사용하세요." : null);
+        
+        // 환경 변수 직접 확인
+        result.put("envAccessKey", maskString(System.getenv("AWS_SNS_ACCESS_KEY")));
+        result.put("envSecretKey", maskString(System.getenv("AWS_SNS_SECRET_KEY")));
+        result.put("envRegion", System.getenv("AWS_SNS_REGION"));
         
         return result;
     }
