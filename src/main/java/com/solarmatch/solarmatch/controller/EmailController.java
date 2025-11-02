@@ -4,6 +4,7 @@ import com.solarmatch.solarmatch.dto.ApiResponse;
 import com.solarmatch.solarmatch.dto.EmailVerificationRequest;
 import com.solarmatch.solarmatch.dto.EmailVerifyCodeRequest;
 import com.solarmatch.solarmatch.service.EmailService;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -67,6 +68,7 @@ public class EmailController {
     /**
      * 이메일 인증 상태 확인
      */
+    @Hidden
     @Operation(summary = "이메일 인증 상태 확인", description = "이메일이 인증되었는지 확인합니다.")
     @GetMapping("/check-verification")
     public ResponseEntity<ApiResponse<Boolean>> checkVerification(
@@ -89,6 +91,7 @@ public class EmailController {
     /**
      * 만료된 인증 코드 정리 (관리자용 또는 스케줄러용)
      */
+    @Hidden
     @Operation(summary = "만료된 인증 코드 정리", description = "만료된 인증 코드를 데이터베이스에서 삭제합니다.")
     @DeleteMapping("/cleanup-expired")
     public ResponseEntity<ApiResponse<Void>> cleanupExpiredVerifications() {
@@ -105,6 +108,7 @@ public class EmailController {
     /**
      * 개발용: 이메일로 저장된 인증 코드 조회
      */
+    @Hidden
     @Operation(summary = "[개발용] 인증 코드 조회", description = "개발/테스트용으로 저장된 인증 코드를 조회합니다.")
     @GetMapping("/debug/get-code")
     public ResponseEntity<ApiResponse<String>> getVerificationCode(

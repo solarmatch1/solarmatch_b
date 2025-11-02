@@ -4,6 +4,7 @@ import com.solarmatch.solarmatch.dto.ApiResponse;
 import com.solarmatch.solarmatch.dto.SmsVerificationRequest;
 import com.solarmatch.solarmatch.dto.SmsVerifyCodeRequest;
 import com.solarmatch.solarmatch.service.SmsService;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -91,6 +92,7 @@ public class SmsController {
     /**
      * 전화번호 인증 여부 확인
      */
+    @Hidden
     @GetMapping("/check-verified")
     @Operation(
         summary = "전화번호 인증 여부 확인", 
@@ -123,6 +125,7 @@ public class SmsController {
     /**
      * 개발용: 인증 코드 조회
      */
+    @Hidden
     @GetMapping("/debug/get-code")
     @Operation(
         summary = "[개발용] 인증 코드 조회", 
@@ -160,6 +163,7 @@ public class SmsController {
     /**
      * 만료된 인증 코드 정리
      */
+    @Hidden
     @PostMapping("/cleanup")
     @Operation(
         summary = "만료된 인증 코드 정리", 

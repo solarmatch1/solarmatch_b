@@ -1,5 +1,6 @@
 package com.solarmatch.solarmatch.controller;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +17,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/test")
-@Tag(name = "테스트 및 헬스 체크", description = "서버 상태 확인 및 테스트용 API")
+@Tag(name = "헬스 체크", description = "서버 상태 확인 및 테스트용 API")
 public class TestController {
 
     @Autowired
@@ -46,6 +47,7 @@ public class TestController {
     @Value("${aws.sns.sender-id}")
     private String awsSnsSenderId;
 
+    @Hidden
     @Operation(summary = "데이터베이스 연결 테스트", description = "RDS MySQL 데이터베이스 연결 상태를 확인합니다.")
     @GetMapping("/database")
     public Map<String, Object> testDatabaseConnection() {
@@ -94,6 +96,7 @@ public class TestController {
         return result;
     }
     
+    @Hidden
     @Operation(summary = "AWS SES 설정 확인", description = "AWS SES 이메일 서비스 설정 상태를 확인합니다.")
     @GetMapping("/aws-config")
     public Map<String, Object> testAwsConfig() {
@@ -116,6 +119,7 @@ public class TestController {
         return result;
     }
     
+    @Hidden
     @Operation(summary = "AWS SNS 설정 확인", description = "AWS SNS SMS 서비스 설정 상태를 확인합니다.")
     @GetMapping("/aws-sns-config")
     public Map<String, Object> testAwsSnsConfig() {
