@@ -24,9 +24,12 @@ public class CorsConfig {
         config.setAllowCredentials(true);
 
         // 허용할 출처 (로컬 개발 환경)
-        config.setAllowedOrigins(Arrays.asList(
-                "http://localhost:3000",
-                "http://localhost:3001"
+        config.setAllowedOriginPatterns(Arrays.asList(
+                "http://localhost:*",
+                "https://localhost:*",
+                "http://127.0.0.1:*",
+                "https://127.0.0.1:*",
+                "https://api.solarmatch.co.kr"
         ));
 
         // 허용할 HTTP 메서드
