@@ -65,6 +65,14 @@ jobs:
               --restart unless-stopped \
               -p 127.0.0.1:8080:8080 \
               -e SPRING_PROFILES_ACTIVE=${{ secrets.SPRING_PROFILE }} \
+              -e AWS_SES_ACCESS_KEY=${{ secrets.AWS_SES_ACCESS_KEY }} \
+              -e AWS_SES_SECRET_KEY=${{ secrets.AWS_SES_SECRET_KEY }} \
+              -e AWS_SES_REGION=${{ secrets.AWS_SES_REGION }} \
+              -e AWS_SES_FROM_EMAIL=${{ secrets.AWS_SES_FROM_EMAIL }} \
+              -e AWS_SNS_ACCESS_KEY=${{ secrets.AWS_SNS_ACCESS_KEY }} \
+              -e AWS_SNS_SECRET_KEY=${{ secrets.AWS_SNS_SECRET_KEY }} \
+              -e AWS_SNS_REGION=${{ secrets.AWS_SNS_REGION }} \
+              -e AWS_SNS_SENDER_ID=${{ secrets.AWS_SNS_SENDER_ID }} \
               ${{ secrets.DOCKER_IMAGE_NAME }}
 
             # 컨테이너 상태 확인
