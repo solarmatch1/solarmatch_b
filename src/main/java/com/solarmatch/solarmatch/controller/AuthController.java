@@ -1,14 +1,12 @@
 package com.solarmatch.solarmatch.controller;
 
-import com.solarmatch.solarmatch.dto.ApiResponse;
-import com.solarmatch.solarmatch.dto.FindAccountRequest;
-import com.solarmatch.solarmatch.dto.FindAccountResponse;
-import com.solarmatch.solarmatch.dto.SignupRequest;
-import com.solarmatch.solarmatch.dto.SignupResponse;
+import com.solarmatch.solarmatch.dto.*;
 import com.solarmatch.solarmatch.service.AuthService;
+import com.solarmatch.solarmatch.util.JwtUtil;
 
 import java.util.List;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     
     private final AuthService authService;
+    private final JwtUtil jwtUtil;
     
     /**
      * 회원가입
@@ -58,6 +57,170 @@ public class AuthController {
             log.error("회원가입 중 오류 발생: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("회원가입 처리 중 오류가 발생했습니다."));
+        }
+    }
+    
+    /**
+     * 로그인
+     */
+    @PostMapping("/login")
+    @Operation(
+        summary = "로그인",
+        description = "이메일과 비밀번호로 로그인합니다.\n\n" +
+                      "**로그인 방식:**\n" +
+                      "- LOCAL 계정: 이메일 + 비밀번호\n" +
+                      "- KAKAO 계정: 카카오 로그인 사용 (별도 API)\n\n" +
+                      "**응답:**\n" +
+                      "- 액세스 토큰 (유효기간: 15분): API 호출 시 사용\n" +
+                      "- 리프레시 토큰 (유효기간: 7일): 액세스 토큰 갱신용\n\n" +
+                      "**사용 방법:**\n" +
+                      "```\n" +
+                      "Authorization: Bearer {accessToken}\n" +
+                      "```"
+    )
+    public ResponseEntity<ApiResponse<LoginResponse>> login(
+            @RequestBody LoginRequest request) {
+        
+        log.info("로그인 요청: email={}", request.getEmail());
+        
+        try {
+            LoginResponse response = authService.login(request);
+            return ResponseEntity.ok(ApiResponse.success("로그인에 성공했습니다.", response));
+            
+        } catch (IllegalArgumentException e) {
+            log.error("로그인 실패 (검증 오류): {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+            
+        } catch (Exception e) {
+            log.error("로그인 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("로그인 처리 중 오류가 발생했습니다."));
+        }
+    }
+    
+    /**
+     * 토큰 갱신
+     */
+    @PostMapping("/refresh")
+    @Operation(
+        summary = "액세스 토큰 갱신",
+        description = "리프레시 토큰을 사용하여 새로운 액세스 토큰을 발급받습니다.\n\n" +
+                      "**사용 시점:**\n" +
+                      "- 액세스 토큰이 만료되었을 때 (15분 후)\n" +
+                      "- API 응답이 401 Unauthorized일 때\n\n" +
+                      "**주의사항:**\n" +
+                      "- 리프레시 토큰도 만료되면 다시 로그인해야 합니다 (7일 후)\n" +
+                      "- 리프레시 토큰은 재발급되지 않습니다"
+    )
+    public ResponseEntity<ApiResponse<RefreshTokenResponse>> refreshToken(
+            @RequestBody RefreshTokenRequest request) {
+        
+        log.info("토큰 갱신 요청");
+        
+        try {
+            RefreshTokenResponse response = authService.refreshAccessToken(request);
+            return ResponseEntity.ok(ApiResponse.success("액세스 토큰이 갱신되었습니다.", response));
+            
+        } catch (IllegalArgumentException e) {
+            log.error("토큰 갱신 실패 (검증 오류): {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+            
+        } catch (Exception e) {
+            log.error("토큰 갱신 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("토큰 갱신 처리 중 오류가 발생했습니다."));
+        }
+    }
+    
+    /**
+     * 로그아웃
+     */
+    @PostMapping("/logout")
+    @Operation(
+        summary = "로그아웃",
+        description = "로그아웃하여 리프레시 토큰을 삭제합니다.\n\n" +
+                      "**처리 내용:**\n" +
+                      "- DB에 저장된 리프레시 토큰 삭제\n" +
+                      "- 액세스 토큰은 클라이언트에서 삭제 필요\n\n" +
+                      "**헤더 형식:**\n" +
+                      "```\n" +
+                      "Authorization: Bearer {accessToken}\n" +
+                      "```"
+    )
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authHeader) {
+        
+        try {
+            // Bearer 토큰에서 실제 토큰 추출
+            String token = authHeader.replace("Bearer ", "");
+            
+            // 토큰에서 사용자 ID 추출
+            Integer userId = jwtUtil.getUserIdFromToken(token);
+            
+            // 로그아웃 처리
+            authService.logout(userId);
+            
+            return ResponseEntity.ok(ApiResponse.success("로그아웃되었습니다.", null));
+            
+        } catch (IllegalArgumentException e) {
+            log.error("로그아웃 실패 (검증 오류): {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+            
+        } catch (Exception e) {
+            log.error("로그아웃 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("로그아웃 처리 중 오류가 발생했습니다."));
+        }
+    }
+    
+    /**
+     * 내 정보 조회
+     */
+    @GetMapping("/me")
+    @Operation(
+        summary = "내 정보 조회",
+        description = "액세스 토큰으로 현재 로그인한 사용자의 정보를 조회합니다.\n\n" +
+                      "**사용 시점:**\n" +
+                      "- 페이지 새로고침 시\n" +
+                      "- 토큰 갱신 후\n" +
+                      "- 프로필 페이지 접속 시\n\n" +
+                      "**응답 정보:**\n" +
+                      "- 사용자 ID, 이메일, 이름, 전화번호\n" +
+                      "- 가입 방법 (LOCAL/KAKAO)\n" +
+                      "- 계정 활성화 여부\n" +
+                      "- 가입일\n\n" +
+                      "**헤더 형식:**\n" +
+                      "```\n" +
+                      "Authorization: Bearer {accessToken}\n" +
+                      "```"
+    )
+    public ResponseEntity<ApiResponse<UserInfoResponse>> getUserInfo(
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authHeader) {
+        
+        try {
+            // Bearer 토큰에서 실제 토큰 추출
+            String token = authHeader.replace("Bearer ", "");
+            
+            // 토큰에서 사용자 ID 추출
+            Integer userId = jwtUtil.getUserIdFromToken(token);
+            
+            // 사용자 정보 조회
+            UserInfoResponse response = authService.getUserInfo(userId);
+            
+            return ResponseEntity.ok(ApiResponse.success("사용자 정보를 조회했습니다.", response));
+            
+        } catch (IllegalArgumentException e) {
+            log.error("사용자 정보 조회 실패 (검증 오류): {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+            
+        } catch (Exception e) {
+            log.error("사용자 정보 조회 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("사용자 정보 조회 중 오류가 발생했습니다."));
         }
     }
     

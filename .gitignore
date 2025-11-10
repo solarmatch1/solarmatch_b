@@ -40,6 +40,9 @@ spring-boot-*.log
 # Documentation
 docs/
 
+# SQL
+sql/
+
 # Test files
 test-api.http
 

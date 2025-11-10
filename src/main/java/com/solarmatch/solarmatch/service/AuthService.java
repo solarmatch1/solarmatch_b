@@ -1,13 +1,13 @@
 package com.solarmatch.solarmatch.service;
 
-import com.solarmatch.solarmatch.dto.FindAccountRequest;
-import com.solarmatch.solarmatch.dto.FindAccountResponse;
-import com.solarmatch.solarmatch.dto.SignupRequest;
-import com.solarmatch.solarmatch.dto.SignupResponse;
+import com.solarmatch.solarmatch.dto.*;
+import com.solarmatch.solarmatch.entity.RefreshToken;
 import com.solarmatch.solarmatch.entity.User;
 import com.solarmatch.solarmatch.repository.EmailVerificationRepository;
+import com.solarmatch.solarmatch.repository.RefreshTokenRepository;
 import com.solarmatch.solarmatch.repository.SmsVerificationRepository;
 import com.solarmatch.solarmatch.repository.UserRepository;
+import com.solarmatch.solarmatch.util.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,7 +26,9 @@ public class AuthService {
     private final UserRepository userRepository;
     private final EmailVerificationRepository emailVerificationRepository;
     private final SmsVerificationRepository smsVerificationRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
     
     /**
      * 회원가입
@@ -191,6 +193,143 @@ public class AuthService {
             return "***";
         }
         return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
+    }
+    
+    /**
+     * 로그인
+     */
+    @Transactional
+    public LoginResponse login(LoginRequest request) {
+        
+        // 1. 이메일로 사용자 조회
+        User user = userRepository.findByEmailAndDeletedAtIsNull(request.getEmail())
+                .orElseThrow(() -> new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다."));
+        
+        // 2. 비밀번호 검증
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.");
+        }
+        
+        // 3. LOCAL 계정만 로그인 가능 (카카오는 별도 처리)
+        if (user.getProvider() != User.Provider.LOCAL) {
+            throw new IllegalArgumentException("해당 계정은 " + user.getProvider().name() + " 로그인이 필요합니다.");
+        }
+        
+        // 4. 계정 활성화 확인
+        if (!user.getIsActive()) {
+            throw new IllegalArgumentException("비활성화된 계정입니다. 관리자에게 문의해주세요.");
+        }
+        
+        // 5. 액세스 토큰 및 리프레시 토큰 생성
+        String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail());
+        String refreshToken = jwtUtil.generateRefreshToken(user.getId(), user.getEmail());
+        
+        // 6. 리프레시 토큰 DB 저장 (기존 토큰이 있으면 업데이트, 없으면 생성)
+        RefreshToken refreshTokenEntity = refreshTokenRepository.findByUserId(user.getId())
+                .orElse(RefreshToken.builder()
+                        .userId(user.getId())
+                        .build());
+        
+        // 토큰 정보 업데이트
+        refreshTokenEntity.setToken(refreshToken);
+        refreshTokenEntity.setExpiresAt(LocalDateTime.now().plusDays(7));
+        
+        refreshTokenRepository.save(refreshTokenEntity);
+        
+        log.info("로그인 성공: email={}, userId={}", user.getEmail(), user.getId());
+        
+        // 7. 응답 생성
+        return LoginResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .userId(user.getId())
+                .email(user.getEmail())
+                .name(user.getName())
+                .build();
+    }
+    
+    /**
+     * 토큰 갱신
+     */
+    @Transactional
+    public RefreshTokenResponse refreshAccessToken(RefreshTokenRequest request) {
+        
+        String refreshToken = request.getRefreshToken();
+        
+        // 1. 리프레시 토큰 유효성 검증
+        if (!jwtUtil.validateToken(refreshToken)) {
+            throw new IllegalArgumentException("유효하지 않은 리프레시 토큰입니다.");
+        }
+        
+        // 2. 리프레시 토큰 타입 확인
+        if (!"refresh".equals(jwtUtil.getTokenType(refreshToken))) {
+            throw new IllegalArgumentException("리프레시 토큰이 아닙니다.");
+        }
+        
+        // 3. DB에서 리프레시 토큰 조회
+        RefreshToken storedToken = refreshTokenRepository.findByToken(refreshToken)
+                .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 리프레시 토큰입니다."));
+        
+        // 4. 만료 여부 확인
+        if (storedToken.isExpired()) {
+            refreshTokenRepository.delete(storedToken);
+            throw new IllegalArgumentException("만료된 리프레시 토큰입니다. 다시 로그인해주세요.");
+        }
+        
+        // 5. 사용자 정보 조회
+        User user = userRepository.findById(storedToken.getUserId())
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        
+        // 6. 새로운 액세스 토큰 생성
+        String newAccessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail());
+        
+        log.info("액세스 토큰 갱신 완료: userId={}, email={}", user.getId(), user.getEmail());
+        
+        // 7. 응답 생성
+        return RefreshTokenResponse.builder()
+                .accessToken(newAccessToken)
+                .tokenType("Bearer")
+                .build();
+    }
+    
+    /**
+     * 로그아웃
+     */
+    @Transactional
+    public void logout(Integer userId) {
+        
+        // 1. 리프레시 토큰 삭제
+        refreshTokenRepository.findByUserId(userId)
+                .ifPresent(refreshTokenRepository::delete);
+        
+        log.info("로그아웃 완료: userId={}", userId);
+    }
+    
+    /**
+     * 내 정보 조회
+     */
+    public UserInfoResponse getUserInfo(Integer userId) {
+        
+        // 1. 사용자 조회
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        
+        // 2. 탈퇴한 계정 확인
+        if (user.getDeletedAt() != null) {
+            throw new IllegalArgumentException("탈퇴한 계정입니다.");
+        }
+        
+        // 3. 응답 생성
+        return UserInfoResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .name(user.getName())
+                .phone(user.getPhone())
+                .provider(user.getProvider().name())
+                .isActive(user.getIsActive())
+                .createdAt(user.getCreatedAt())
+                .build();
     }
     
     /**
