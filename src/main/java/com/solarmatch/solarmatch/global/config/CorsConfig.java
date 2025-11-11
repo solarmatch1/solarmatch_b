@@ -29,7 +29,8 @@ public class CorsConfig {
                 "https://localhost:*",
                 "http://127.0.0.1:*",
                 "https://127.0.0.1:*",
-                "https://api.solarmatch.co.kr"
+                "https://api.solarmatch.co.kr",
+                "https://www.solarmatch.co.kr"
         ));
 
         // 허용할 HTTP 메서드
