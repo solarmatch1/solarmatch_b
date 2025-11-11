@@ -1,0 +1,451 @@
+package com.solarmatch.solarmatch.domain.auth.service;
+
+import com.solarmatch.solarmatch.domain.auth.dto.*;
+import com.solarmatch.solarmatch.domain.auth.entity.PasswordResetToken;
+import com.solarmatch.solarmatch.domain.auth.entity.RefreshToken;
+import com.solarmatch.solarmatch.domain.auth.entity.User;
+import com.solarmatch.solarmatch.domain.auth.repository.PasswordResetTokenRepository;
+import com.solarmatch.solarmatch.domain.auth.repository.RefreshTokenRepository;
+import com.solarmatch.solarmatch.domain.auth.repository.UserRepository;
+import com.solarmatch.solarmatch.domain.email.repository.EmailVerificationRepository;
+import com.solarmatch.solarmatch.domain.email.service.EmailService;
+import com.solarmatch.solarmatch.domain.sms.repository.SmsVerificationRepository;
+import com.solarmatch.solarmatch.global.util.JwtUtil;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class AuthService {
+    
+    private final UserRepository userRepository;
+    private final EmailVerificationRepository emailVerificationRepository;
+    private final SmsVerificationRepository smsVerificationRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final EmailService emailService;
+
+    @Value("${app.frontend.reset-password-url:https://www.solarmatch.co.kr/reset-password}")
+    private String resetPasswordBaseUrl;
+    
+    /**
+     * 회원가입
+     */
+    @Transactional
+    public SignupResponse signup(SignupRequest request) {
+        
+        // 1. 비밀번호 검증
+        validatePassword(request.getPassword());
+        
+        // 2. 이메일 중복 확인
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
+        }
+        
+        // 3. 이메일 인증 여부 확인
+        // 최신 인증 레코드 조회 (이력이 여러 개일 수 있으므로 최신 것만)
+        var emailVerification = emailVerificationRepository.findTopByEmailOrderByCreatedAtDesc(request.getEmail());
+        if (emailVerification.isEmpty() || !emailVerification.get().getIsVerified()) {
+            throw new IllegalArgumentException("이메일 인증이 완료되지 않았습니다.");
+        }
+        
+        // 인증 유효 기간 확인 (10분)
+        if (emailVerification.get().getCreatedAt().plusMinutes(10).isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("이메일 인증이 만료되었습니다. 다시 인증해주세요.");
+        }
+        
+        // 4. 전화번호 인증 여부 확인
+        String phoneNumber = request.getPhone();
+        
+        // 최신 인증 레코드 조회 (이력이 여러 개일 수 있으므로 최신 것만)
+        var phoneVerification = smsVerificationRepository.findTopByPhoneNumberOrderByCreatedAtDesc(phoneNumber);
+        if (phoneVerification.isEmpty() || !phoneVerification.get().getIsVerified()) {
+            throw new IllegalArgumentException("전화번호 인증이 완료되지 않았습니다.");
+        }
+        
+        // 인증 유효 기간 확인 (10분)
+        if (phoneVerification.get().getCreatedAt().plusMinutes(10).isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("전화번호 인증이 만료되었습니다. 다시 인증해주세요.");
+        }
+        
+        // 5. 비밀번호 암호화
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        
+        // 6. 사용자 생성 (전화번호는 원본 형식 그대로 저장)
+        User user = User.builder()
+                .email(request.getEmail())
+                .password(encodedPassword)
+                .name(request.getName())
+                .phone(phoneNumber)
+                .provider(User.Provider.LOCAL)
+                .isActive(true)
+                .build();
+        
+        User savedUser = userRepository.save(user);
+        
+        log.info("회원가입 완료: email={}, name={}", savedUser.getEmail(), savedUser.getName());
+        
+        // 7. 응답 생성
+        return SignupResponse.builder()
+                .id(savedUser.getId())
+                .email(savedUser.getEmail())
+                .name(savedUser.getName())
+                .phone(savedUser.getPhone())
+                .createdAt(savedUser.getCreatedAt())
+                .build();
+    }
+    
+    /**
+     * 계정 찾기 (이름 + 휴대폰번호) - 여러 개 반환 가능
+     */
+    public List<FindAccountResponse> findAccount(FindAccountRequest request) {
+        
+        // 1. 입력값 검증
+        if (request.getName() == null || request.getName().trim().isEmpty()) {
+            throw new IllegalArgumentException("이름을 입력해주세요.");
+        }
+        
+        if (request.getPhoneNumber() == null || request.getPhoneNumber().trim().isEmpty()) {
+            throw new IllegalArgumentException("휴대폰번호를 입력해주세요.");
+        }
+        
+        // 2. 휴대폰 인증 여부 확인
+        var phoneVerification = smsVerificationRepository.findTopByPhoneNumberOrderByCreatedAtDesc(request.getPhoneNumber());
+        if (phoneVerification.isEmpty() || !phoneVerification.get().getIsVerified()) {
+            throw new IllegalArgumentException("휴대폰 인증이 완료되지 않았습니다.");
+        }
+        
+        // 인증 유효 기간 확인 (10분)
+        if (phoneVerification.get().getCreatedAt().plusMinutes(10).isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("휴대폰 인증이 만료되었습니다. 다시 인증해주세요.");
+        }
+        
+        // 3. 사용자 조회 (이름 + 휴대폰번호) - 여러 개 가능 (카카오/로컬)
+        List<User> users = userRepository.findByNameAndPhone(
+            request.getName().trim(), 
+            request.getPhoneNumber().trim()
+        );
+        
+        if (users.isEmpty()) {
+            throw new IllegalArgumentException("일치하는 계정을 찾을 수 없습니다.");
+        }
+        
+        // 4. 탈퇴하지 않은 계정만 필터링
+        List<User> activeUsers = users.stream()
+            .filter(user -> user.getDeletedAt() == null)
+            .collect(Collectors.toList());
+        
+        if (activeUsers.isEmpty()) {
+            throw new IllegalArgumentException("일치하는 계정을 찾을 수 없습니다. (모두 탈퇴한 계정)");
+        }
+        
+        log.info("계정 찾기 완료: name={}, phone={}, count={}", 
+            request.getName(), maskPhoneNumber(request.getPhoneNumber()), activeUsers.size());
+        
+        // 5. 응답 생성 (여러 개)
+        return activeUsers.stream()
+            .map(user -> FindAccountResponse.builder()
+                .maskedEmail(maskEmail(user.getEmail()))
+                .provider(user.getProvider().name())  // LOCAL, KAKAO (대문자)
+                .createdAt(user.getCreatedAt())
+                .build())
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * 비밀번호 재설정 이메일 발송
+     */
+    @Transactional
+    public void requestPasswordReset(PasswordResetRequest request) {
+        if (request.getEmail() == null || request.getEmail().trim().isEmpty()) {
+            throw new IllegalArgumentException("이메일을 입력해주세요.");
+        }
+
+        String email = request.getEmail().trim();
+
+        User user = userRepository.findByEmailAndDeletedAtIsNull(email)
+                .orElseThrow(() -> new IllegalArgumentException("이메일이 존재하지 않습니다."));
+
+        if (user.getProvider() != User.Provider.LOCAL) {
+            throw new IllegalArgumentException("소셜 로그인 계정은 비밀번호를 재설정할 수 없습니다.");
+        }
+
+        passwordResetTokenRepository.deleteByUserId(user.getId());
+        passwordResetTokenRepository.deleteExpiredOrUsedTokens(LocalDateTime.now());
+
+        String token = UUID.randomUUID().toString();
+        PasswordResetToken resetToken = PasswordResetToken.builder()
+                .userId(user.getId())
+                .token(token)
+                .expiresAt(LocalDateTime.now().plusMinutes(30))
+                .build();
+        passwordResetTokenRepository.save(resetToken);
+
+        String resetLink = String.format("%s?token=%s", resetPasswordBaseUrl, token);
+
+        emailService.sendPasswordResetEmail(email, resetLink);
+
+        log.info("비밀번호 재설정 링크 발송: userId={}, email={}", user.getId(), email);
+    }
+
+    /**
+     * 비밀번호 재설정 완료 처리
+     */
+    @Transactional
+    public void resetPassword(PasswordResetConfirmRequest request) {
+        if (request.getToken() == null || request.getToken().trim().isEmpty()) {
+            throw new IllegalArgumentException("토큰이 필요합니다.");
+        }
+
+        validatePassword(request.getNewPassword());
+
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(request.getToken().trim())
+                .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 토큰입니다."));
+
+        if (Boolean.TRUE.equals(resetToken.getUsed())) {
+            throw new IllegalArgumentException("이미 사용된 토큰입니다.");
+        }
+
+        if (resetToken.isExpired()) {
+            passwordResetTokenRepository.delete(resetToken);
+            throw new IllegalArgumentException("만료된 토큰입니다. 다시 요청해주세요.");
+        }
+
+        User user = userRepository.findById(resetToken.getUserId())
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        resetToken.markUsed();
+        passwordResetTokenRepository.save(resetToken);
+
+        refreshTokenRepository.findByUserId(user.getId()).ifPresent(refreshTokenRepository::delete);
+
+        log.info("비밀번호 재설정 완료: userId={}, email={}", user.getId(), user.getEmail());
+    }
+    
+    /**
+     * 이메일 마스킹 처리
+     * 예: test@example.com -> te**@example.com
+     *     verylongemail@gmail.com -> very*****@gmail.com
+     */
+    private String maskEmail(String email) {
+        if (email == null || !email.contains("@")) {
+            return "***";
+        }
+        
+        String[] parts = email.split("@");
+        String localPart = parts[0];  // @ 앞부분
+        String domain = parts[1];     // @ 뒷부분
+        
+        int length = localPart.length();
+        String masked;
+        
+        if (length <= 2) {
+            // 2글자 이하: 전부 마스킹
+            masked = "*".repeat(length);
+        } else if (length <= 4) {
+            // 3~4글자: 앞 2글자만 보여주기
+            masked = localPart.substring(0, 2) + "*".repeat(length - 2);
+        } else {
+            // 5글자 이상: 앞 4글자만 보여주기
+            masked = localPart.substring(0, 4) + "*".repeat(length - 4);
+        }
+        
+        return masked + "@" + domain;
+    }
+    
+    /**
+     * 휴대폰번호 마스킹 (로그용)
+     */
+    private String maskPhoneNumber(String phone) {
+        if (phone == null || phone.length() < 4) {
+            return "***";
+        }
+        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
+    }
+    
+    /**
+     * 로그인
+     */
+    @Transactional
+    public LoginResponse login(LoginRequest request) {
+        
+        // 1. 이메일로 사용자 조회
+        User user = userRepository.findByEmailAndDeletedAtIsNull(request.getEmail())
+                .orElseThrow(() -> new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다."));
+        
+        // 2. 비밀번호 검증
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.");
+        }
+        
+        // 3. LOCAL 계정만 로그인 가능 (카카오는 별도 처리)
+        if (user.getProvider() != User.Provider.LOCAL) {
+            throw new IllegalArgumentException("해당 계정은 " + user.getProvider().name() + " 로그인이 필요합니다.");
+        }
+        
+        // 4. 계정 활성화 확인
+        if (!user.getIsActive()) {
+            throw new IllegalArgumentException("비활성화된 계정입니다. 관리자에게 문의해주세요.");
+        }
+        
+        // 5. 액세스 토큰 및 리프레시 토큰 생성
+        String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail());
+        String refreshToken = jwtUtil.generateRefreshToken(user.getId(), user.getEmail());
+        
+        // 6. 리프레시 토큰 DB 저장 (기존 토큰이 있으면 업데이트, 없으면 생성)
+        RefreshToken refreshTokenEntity = refreshTokenRepository.findByUserId(user.getId())
+                .orElse(RefreshToken.builder()
+                        .userId(user.getId())
+                        .build());
+        
+        // 토큰 정보 업데이트
+        refreshTokenEntity.setToken(refreshToken);
+        refreshTokenEntity.setExpiresAt(LocalDateTime.now().plusDays(7));
+        
+        refreshTokenRepository.save(refreshTokenEntity);
+        
+        log.info("로그인 성공: email={}, userId={}", user.getEmail(), user.getId());
+        
+        // 7. 응답 생성
+        return LoginResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .userId(user.getId())
+                .email(user.getEmail())
+                .name(user.getName())
+                .build();
+    }
+    
+    /**
+     * 토큰 갱신
+     */
+    @Transactional
+    public RefreshTokenResponse refreshAccessToken(RefreshTokenRequest request) {
+        
+        String refreshToken = request.getRefreshToken();
+        
+        // 1. 리프레시 토큰 유효성 검증
+        if (!jwtUtil.validateToken(refreshToken)) {
+            throw new IllegalArgumentException("유효하지 않은 리프레시 토큰입니다.");
+        }
+        
+        // 2. 리프레시 토큰 타입 확인
+        if (!"refresh".equals(jwtUtil.getTokenType(refreshToken))) {
+            throw new IllegalArgumentException("리프레시 토큰이 아닙니다.");
+        }
+        
+        // 3. DB에서 리프레시 토큰 조회
+        RefreshToken storedToken = refreshTokenRepository.findByToken(refreshToken)
+                .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 리프레시 토큰입니다."));
+        
+        // 4. 만료 여부 확인
+        if (storedToken.isExpired()) {
+            refreshTokenRepository.delete(storedToken);
+            throw new IllegalArgumentException("만료된 리프레시 토큰입니다. 다시 로그인해주세요.");
+        }
+        
+        // 5. 사용자 정보 조회
+        User user = userRepository.findById(storedToken.getUserId())
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        
+        // 6. 새로운 액세스 토큰 생성
+        String newAccessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail());
+        
+        log.info("액세스 토큰 갱신 완료: userId={}, email={}", user.getId(), user.getEmail());
+        
+        // 7. 응답 생성
+        return RefreshTokenResponse.builder()
+                .accessToken(newAccessToken)
+                .tokenType("Bearer")
+                .build();
+    }
+    
+    /**
+     * 로그아웃
+     */
+    @Transactional
+    public void logout(Integer userId) {
+        
+        // 1. 리프레시 토큰 삭제
+        refreshTokenRepository.findByUserId(userId)
+                .ifPresent(refreshTokenRepository::delete);
+        
+        log.info("로그아웃 완료: userId={}", userId);
+    }
+    
+    /**
+     * 내 정보 조회
+     */
+    public UserInfoResponse getUserInfo(Integer userId) {
+        
+        // 1. 사용자 조회
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        
+        // 2. 탈퇴한 계정 확인
+        if (user.getDeletedAt() != null) {
+            throw new IllegalArgumentException("탈퇴한 계정입니다.");
+        }
+        
+        // 3. 응답 생성
+        return UserInfoResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .name(user.getName())
+                .phone(user.getPhone())
+                .provider(user.getProvider().name())
+                .isActive(user.getIsActive())
+                .createdAt(user.getCreatedAt())
+                .build();
+    }
+    
+    /**
+     * 비밀번호 검증
+     * - 8~16자
+     * - 영문 포함
+     * - 숫자 포함
+     * - 특수문자 포함
+     */
+    private void validatePassword(String password) {
+        if (password == null || password.isEmpty()) {
+            throw new IllegalArgumentException("비밀번호를 입력해주세요.");
+        }
+        
+        // 길이 검증 (8~16자)
+        if (password.length() < 8 || password.length() > 16) {
+            throw new IllegalArgumentException("비밀번호는 8~16자로 입력해주세요.");
+        }
+        
+        // 영문 포함 검증
+        if (!password.matches(".*[a-zA-Z].*")) {
+            throw new IllegalArgumentException("비밀번호에 영문을 포함해주세요.");
+        }
+        
+        // 숫자 포함 검증
+        if (!password.matches(".*\\d.*")) {
+            throw new IllegalArgumentException("비밀번호에 숫자를 포함해주세요.");
+        }
+        
+        // 특수문자 포함 검증
+        if (!password.matches(".*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>\\/?].*")) {
+            throw new IllegalArgumentException("비밀번호에 특수문자를 포함해주세요.");
+        }
+    }
+}
+
