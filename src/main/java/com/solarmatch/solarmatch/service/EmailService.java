@@ -71,13 +71,8 @@ public class EmailService {
         }
     }
     
-    private void sendEmail(String toEmail, String verificationCode) {
+    private void sendEmailInternal(String toEmail, String subject, String htmlBody, String textBody) {
         try (SesClient sesClient = getSesClient()) {
-            
-            String subject = "[SolarMatch] 이메일 인증 코드";
-            String htmlBody = buildEmailHtml(verificationCode);
-            String textBody = "인증 코드: " + verificationCode + "\n\n이 코드는 3분간 유효합니다.";
-            
             SendEmailRequest request = SendEmailRequest.builder()
                     .destination(Destination.builder()
                             .toAddresses(toEmail)
@@ -108,6 +103,22 @@ public class EmailService {
             log.error("SES 이메일 전송 실패: {}", e.getMessage(), e);
             throw new RuntimeException("이메일 전송에 실패했습니다: " + e.getMessage());
         }
+    }
+    
+    private void sendEmail(String toEmail, String verificationCode) {
+        String subject = "[SolarMatch] 이메일 인증 코드";
+        String htmlBody = buildEmailHtml(verificationCode);
+        String textBody = "인증 코드: " + verificationCode + "\n\n이 코드는 3분간 유효합니다.";
+        sendEmailInternal(toEmail, subject, htmlBody, textBody);
+    }
+
+    @Transactional
+    public void sendPasswordResetEmail(String toEmail, String resetLink) {
+        String subject = "[SolarMatch] 비밀번호 재설정 안내";
+        String htmlBody = buildPasswordResetHtml(resetLink);
+        String textBody = "비밀번호 재설정을 요청하셨습니다.\n\n아래 링크를 클릭하거나 복사하여 30분 이내에 새 비밀번호를 설정하세요.\n" + resetLink;
+        sendEmailInternal(toEmail, subject, htmlBody, textBody);
+        log.info("비밀번호 재설정 이메일 전송 완료: {}", toEmail);
     }
     
     private String buildEmailHtml(String verificationCode) {
@@ -141,6 +152,47 @@ public class EmailService {
                 "• 본인이 요청하지 않은 경우, 이 이메일을 무시하셔도 됩니다.<br>" +
                 "• 인증 코드를 타인에게 공유하지 마세요." +
                 "</p>" +
+                "<div class='footer'>" +
+                "<p>© 2025 SolarMatch. All rights reserved.</p>" +
+                "</div>" +
+                "</div>" +
+                "</body>" +
+                "</html>";
+    }
+
+    private String buildPasswordResetHtml(String resetLink) {
+        return "<!DOCTYPE html>" +
+                "<html>" +
+                "<head>" +
+                "<meta charset='UTF-8'>" +
+                "<style>" +
+                "body { font-family: Arial, sans-serif; background-color: #f4f4f4; padding: 20px; }" +
+                ".container { background-color: white; padding: 30px; border-radius: 10px; max-width: 600px; margin: 0 auto; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }" +
+                ".header { text-align: center; color: #333; margin-bottom: 30px; }" +
+                ".btn { display: inline-block; padding: 14px 28px; background-color: #000440; color: white; text-decoration: none; border-radius: 6px; font-weight: bold; }" +
+                ".info { color: #666; font-size: 14px; line-height: 1.6; }" +
+                ".footer { text-align: center; color: #999; font-size: 12px; margin-top: 30px; }" +
+                "</style>" +
+                "</head>" +
+                "<body>" +
+                "<div class='container'>" +
+                "<div class='header'>" +
+                "<h1 style='color: #000440; font-weight: 900; font-size: 24px; margin: 0 0 10px 0; letter-spacing: 2px;'>SOLAR MATCH</h1>" +
+                "<h2 style='color: #333; margin: 0;'>비밀번호 재설정 안내</h2>" +
+                "</div>" +
+                "<p class='info'>안녕하세요.<br>아래 버튼을 클릭하여 비밀번호를 재설정해주세요.</p>" +
+                "<p style='text-align:center; margin: 30px 0;'>" +
+                "<a class='btn' href='" + resetLink + "' target='_blank' " +
+                "style='display:inline-block;padding:14px 28px;background-color:#000440;color:#ffffff;" +
+                "text-decoration:none;border-radius:6px;font-weight:bold;'>비밀번호 재설정하기</a>" +
+                "</p>" +
+                "<p class='info'>" +
+                "• 링크는 <strong>30분 동안만 유효</strong>합니다.<br>" +
+                "• 본인이 요청하지 않았다면 이 이메일을 무시해주세요.<br>" +
+                "• 보안을 위해 링크를 타인과 공유하지 마세요." +
+                "</p>" +
+                "<p class='info'>버튼이 보이지 않거나 클릭되지 않으면 아래 링크를 복사하여 브라우저에 붙여넣기 하세요:<br>" +
+                "<a href='" + resetLink + "'>" + resetLink + "</a></p>" +
                 "<div class='footer'>" +
                 "<p>© 2025 SolarMatch. All rights reserved.</p>" +
                 "</div>" +

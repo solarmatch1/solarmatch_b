@@ -1,21 +1,21 @@
 package com.solarmatch.solarmatch.service;
 
 import com.solarmatch.solarmatch.dto.*;
+import com.solarmatch.solarmatch.entity.PasswordResetToken;
 import com.solarmatch.solarmatch.entity.RefreshToken;
 import com.solarmatch.solarmatch.entity.User;
-import com.solarmatch.solarmatch.repository.EmailVerificationRepository;
-import com.solarmatch.solarmatch.repository.RefreshTokenRepository;
-import com.solarmatch.solarmatch.repository.SmsVerificationRepository;
-import com.solarmatch.solarmatch.repository.UserRepository;
+import com.solarmatch.solarmatch.repository.*;
 import com.solarmatch.solarmatch.util.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -29,6 +29,11 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final EmailService emailService;
+
+    @Value("${app.frontend.reset-password-url:https://www.solarmatch.co.kr/reset-password}")
+    private String resetPasswordBaseUrl;
     
     /**
      * 회원가입
@@ -152,6 +157,79 @@ public class AuthService {
                 .createdAt(user.getCreatedAt())
                 .build())
             .collect(Collectors.toList());
+    }
+
+    /**
+     * 비밀번호 재설정 이메일 발송
+     */
+    @Transactional
+    public void requestPasswordReset(PasswordResetRequest request) {
+        if (request.getEmail() == null || request.getEmail().trim().isEmpty()) {
+            throw new IllegalArgumentException("이메일을 입력해주세요.");
+        }
+
+        String email = request.getEmail().trim();
+
+        User user = userRepository.findByEmailAndDeletedAtIsNull(email)
+                .orElseThrow(() -> new IllegalArgumentException("이메일이 존재하지 않습니다."));
+
+        if (user.getProvider() != User.Provider.LOCAL) {
+            throw new IllegalArgumentException("소셜 로그인 계정은 비밀번호를 재설정할 수 없습니다.");
+        }
+
+        passwordResetTokenRepository.deleteByUserId(user.getId());
+        passwordResetTokenRepository.deleteExpiredOrUsedTokens(LocalDateTime.now());
+
+        String token = UUID.randomUUID().toString();
+        PasswordResetToken resetToken = PasswordResetToken.builder()
+                .userId(user.getId())
+                .token(token)
+                .expiresAt(LocalDateTime.now().plusMinutes(30))
+                .build();
+        passwordResetTokenRepository.save(resetToken);
+
+        String resetLink = String.format("%s?token=%s", resetPasswordBaseUrl, token);
+
+        emailService.sendPasswordResetEmail(email, resetLink);
+
+        log.info("비밀번호 재설정 링크 발송: userId={}, email={}", user.getId(), email);
+    }
+
+    /**
+     * 비밀번호 재설정 완료 처리
+     */
+    @Transactional
+    public void resetPassword(PasswordResetConfirmRequest request) {
+        if (request.getToken() == null || request.getToken().trim().isEmpty()) {
+            throw new IllegalArgumentException("토큰이 필요합니다.");
+        }
+
+        validatePassword(request.getNewPassword());
+
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(request.getToken().trim())
+                .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 토큰입니다."));
+
+        if (Boolean.TRUE.equals(resetToken.getUsed())) {
+            throw new IllegalArgumentException("이미 사용된 토큰입니다.");
+        }
+
+        if (resetToken.isExpired()) {
+            passwordResetTokenRepository.delete(resetToken);
+            throw new IllegalArgumentException("만료된 토큰입니다. 다시 요청해주세요.");
+        }
+
+        User user = userRepository.findById(resetToken.getUserId())
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        resetToken.markUsed();
+        passwordResetTokenRepository.save(resetToken);
+
+        refreshTokenRepository.findByUserId(user.getId()).ifPresent(refreshTokenRepository::delete);
+
+        log.info("비밀번호 재설정 완료: userId={}, email={}", user.getId(), user.getEmail());
     }
     
     /**

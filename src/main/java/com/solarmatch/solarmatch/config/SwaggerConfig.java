@@ -19,11 +19,18 @@ public class SwaggerConfig {
     @Value("${server.url:https://api.solarmatch.co.kr}")
     private String serverUrl;
 
+    @Value("${server.local-url:http://localhost:8080}")
+    private String localServerUrl;
+
     @Bean
     public OpenAPI solarmatchOpenAPI() {
-        Server server = new Server();
-        server.setUrl(serverUrl);
-        server.setDescription("SolarMatch API Server");
+        Server productionServer = new Server();
+        productionServer.setUrl(serverUrl);
+        productionServer.setDescription("SolarMatch API Server");
+
+        Server localServer = new Server();
+        localServer.setUrl(localServerUrl);
+        localServer.setDescription("SolarMatch Local Server");
 
         Contact contact = new Contact();
         contact.setName("SolarMatch Team");
@@ -52,7 +59,7 @@ public class SwaggerConfig {
 
         return new OpenAPI()
                 .info(info)
-                .servers(List.of(server))
+                .servers(List.of(productionServer, localServer))
                 .components(new io.swagger.v3.oas.models.Components()
                         .addSecuritySchemes("BearerAuth", bearerAuthScheme))
                 .addSecurityItem(securityRequirement);

@@ -269,5 +269,73 @@ public class AuthController {
                     .body(ApiResponse.error("계정 찾기 처리 중 오류가 발생했습니다."));
         }
     }
+
+    /**
+     * 비밀번호 재설정 이메일 발송
+     */
+    @PostMapping("/password-reset/request")
+    @Operation(
+        summary = "비밀번호 재설정 요청",
+        description = "이메일을 입력하면 비밀번호 재설정 링크를 이메일로 전송합니다.\n\n" +
+                      "**처리 내용:**\n" +
+                      "- 이메일 존재 여부 확인\n" +
+                      "- 30분 동안 유효한 재설정 링크 발급\n" +
+                      "- 링크: https://www.solarmatch.co.kr/reset-password?token=...&email=...\n\n" +
+                      "**응답:**\n" +
+                      "- 성공 시: \"비밀번호 재설정 링크를 이메일로 전송했습니다.\"\n" +
+                      "- 이메일이 존재하지 않거나 소셜 계정일 경우 오류 메시지 반환"
+    )
+    public ResponseEntity<ApiResponse<Void>> requestPasswordReset(
+            @RequestBody PasswordResetRequest request) {
+
+        log.info("비밀번호 재설정 요청: email={}", request.getEmail());
+
+        try {
+            authService.requestPasswordReset(request);
+            return ResponseEntity.ok(ApiResponse.success("이메일로 재설정 링크를 전송했습니다."));
+        } catch (IllegalArgumentException e) {
+            log.error("비밀번호 재설정 요청 실패 (검증 오류): {}", e.getMessage());
+            String message = "존재하지 않는 이메일입니다.".equals(e.getMessage())
+                    ? "이메일이 존재하지 않습니다."
+                    : e.getMessage();
+            return ResponseEntity.badRequest().body(ApiResponse.error(message));
+        } catch (Exception e) {
+            log.error("비밀번호 재설정 요청 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("비밀번호 재설정 요청 중 오류가 발생했습니다."));
+        }
+    }
+
+    /**
+     * 비밀번호 재설정 완료
+     */
+    @PostMapping("/password-reset/confirm")
+    @Operation(
+        summary = "비밀번호 재설정",
+        description = "이메일로 전달받은 토큰과 새 비밀번호로 계정 비밀번호를 재설정합니다.\n\n" +
+                      "**검증:**\n" +
+                      "- 토큰 유효 여부 및 만료 확인 (30분)\n" +
+                      "- 새 비밀번호 정책 검증 (8~16자, 영문/숫자/특수문자 포함)\n\n" +
+                      "**응답:**\n" +
+                      "- 성공 시: \"비밀번호가 변경되었습니다.\"\n" +
+                      "- 실패 시: 사유에 맞는 오류 메시지 반환"
+    )
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @RequestBody PasswordResetConfirmRequest request) {
+
+        log.info("비밀번호 재설정 확인 요청");
+
+        try {
+            authService.resetPassword(request);
+            return ResponseEntity.ok(ApiResponse.success("비밀번호가 변경되었습니다."));
+        } catch (IllegalArgumentException e) {
+            log.error("비밀번호 재설정 실패 (검증 오류): {}", e.getMessage());
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        } catch (Exception e) {
+            log.error("비밀번호 재설정 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("비밀번호 재설정 처리 중 오류가 발생했습니다."));
+        }
+    }
 }
 
