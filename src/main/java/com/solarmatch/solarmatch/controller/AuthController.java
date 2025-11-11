@@ -279,8 +279,8 @@ public class AuthController {
         description = "이메일을 입력하면 비밀번호 재설정 링크를 이메일로 전송합니다.\n\n" +
                       "**처리 내용:**\n" +
                       "- 이메일 존재 여부 확인\n" +
-                      "- 30분 동안 유효한 재설정 링크 발급\n" +
-                      "- 링크: https://www.solarmatch.co.kr/reset-password?token=...&email=...\n\n" +
+                      "- 30분 동안 유효한 재설정 링크 발급 (토큰 포함)\n" +
+                      "- 링크 예시: https://www.solarmatch.co.kr/reset-password?token=...\n\n" +
                       "**응답:**\n" +
                       "- 성공 시: \"비밀번호 재설정 링크를 이메일로 전송했습니다.\"\n" +
                       "- 이메일이 존재하지 않거나 소셜 계정일 경우 오류 메시지 반환"
