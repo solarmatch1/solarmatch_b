@@ -10,11 +10,11 @@ import lombok.Data;
 @Schema(description = "로그인 요청")
 public class LoginRequest {
 
-    @Schema(description = "이메일", example = "test@example.com",
+    @Schema(description = "이메일", example = "admin@solarmatch.co.kr",
             requiredMode = Schema.RequiredMode.REQUIRED)
     private String email;
 
-    @Schema(description = "비밀번호", example = "Password123!",
+    @Schema(description = "비밀번호", example = "solarmatch",
             requiredMode = Schema.RequiredMode.REQUIRED)
     private String password;
 }

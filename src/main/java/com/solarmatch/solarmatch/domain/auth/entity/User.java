@@ -37,6 +37,11 @@ public class User {
     @Builder.Default
     private Provider provider = Provider.LOCAL;
     
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private Role role = Role.USER;
+
     @Column(nullable = false)
     private String name;
     
@@ -76,6 +81,11 @@ public class User {
         public String getValue() {
             return value;
         }
+    }
+
+    public enum Role {
+        USER,
+        ADMIN
     }
 }
 

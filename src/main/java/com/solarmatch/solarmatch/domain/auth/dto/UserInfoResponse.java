@@ -39,6 +39,11 @@ public class UserInfoResponse {
             requiredMode = Schema.RequiredMode.REQUIRED)
     private String provider;
 
+    @Schema(description = "사용자 역할", example = "USER",
+            allowableValues = {"USER", "ADMIN"},
+            requiredMode = Schema.RequiredMode.REQUIRED)
+    private String role;
+
     @Schema(description = "계정 활성화 여부", example = "true",
             requiredMode = Schema.RequiredMode.REQUIRED)
     private Boolean isActive;

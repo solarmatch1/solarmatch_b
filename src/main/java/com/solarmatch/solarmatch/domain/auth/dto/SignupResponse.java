@@ -27,6 +27,9 @@ public class SignupResponse {
     @Schema(description = "전화번호")
     private String phone;
     
+    @Schema(description = "사용자 역할", allowableValues = {"USER", "ADMIN"})
+    private String role;
+
     @Schema(description = "가입 일시")
     private LocalDateTime createdAt;
 }

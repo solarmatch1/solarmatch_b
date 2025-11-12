@@ -90,6 +90,7 @@ public class AuthService {
                 .name(request.getName())
                 .phone(phoneNumber)
                 .provider(User.Provider.LOCAL)
+                .role(User.Role.USER)
                 .isActive(true)
                 .build();
         
@@ -103,6 +104,7 @@ public class AuthService {
                 .email(savedUser.getEmail())
                 .name(savedUser.getName())
                 .phone(savedUser.getPhone())
+                .role(savedUser.getRole().name())
                 .createdAt(savedUser.getCreatedAt())
                 .build();
     }
@@ -283,6 +285,18 @@ public class AuthService {
      */
     @Transactional
     public LoginResponse login(LoginRequest request) {
+        return authenticate(request, null);
+    }
+
+    /**
+     * 관리자 로그인
+     */
+    @Transactional
+    public LoginResponse loginAdmin(LoginRequest request) {
+        return authenticate(request, User.Role.ADMIN);
+    }
+
+    private LoginResponse authenticate(LoginRequest request, User.Role requiredRole) {
         
         // 1. 이메일로 사용자 조회
         User user = userRepository.findByEmailAndDeletedAtIsNull(request.getEmail())
@@ -297,15 +311,23 @@ public class AuthService {
         if (user.getProvider() != User.Provider.LOCAL) {
             throw new IllegalArgumentException("해당 계정은 " + user.getProvider().name() + " 로그인이 필요합니다.");
         }
-        
+
+        // 4. 역할 검증 (관리자 전용 로그인 시)
+        if (requiredRole != null && user.getRole() != requiredRole) {
+            throw new IllegalArgumentException("관리자 계정이 아닙니다.");
+        }
+        if (requiredRole == null && user.getRole() == User.Role.ADMIN) {
+            throw new IllegalArgumentException("관리자 로그인은 관리자 전용 경로를 이용해주세요.");
+        }
+
         // 4. 계정 활성화 확인
         if (!user.getIsActive()) {
             throw new IllegalArgumentException("비활성화된 계정입니다. 관리자에게 문의해주세요.");
         }
         
         // 5. 액세스 토큰 및 리프레시 토큰 생성
-        String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail());
-        String refreshToken = jwtUtil.generateRefreshToken(user.getId(), user.getEmail());
+        String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name());
+        String refreshToken = jwtUtil.generateRefreshToken(user.getId(), user.getEmail(), user.getRole().name());
         
         // 6. 리프레시 토큰 DB 저장 (기존 토큰이 있으면 업데이트, 없으면 생성)
         RefreshToken refreshTokenEntity = refreshTokenRepository.findByUserId(user.getId())
@@ -319,7 +341,11 @@ public class AuthService {
         
         refreshTokenRepository.save(refreshTokenEntity);
         
-        log.info("로그인 성공: email={}, userId={}", user.getEmail(), user.getId());
+        if (requiredRole == User.Role.ADMIN) {
+            log.info("관리자 로그인 성공: email={}, userId={}", user.getEmail(), user.getId());
+        } else {
+            log.info("로그인 성공: email={}, userId={}", user.getEmail(), user.getId());
+        }
         
         // 7. 응답 생성
         return LoginResponse.builder()
@@ -329,6 +355,7 @@ public class AuthService {
                 .userId(user.getId())
                 .email(user.getEmail())
                 .name(user.getName())
+                .role(user.getRole().name())
                 .build();
     }
     
@@ -337,6 +364,18 @@ public class AuthService {
      */
     @Transactional
     public RefreshTokenResponse refreshAccessToken(RefreshTokenRequest request) {
+        return refreshAccessTokenInternal(request, null);
+    }
+
+    /**
+     * 관리자 토큰 갱신
+     */
+    @Transactional
+    public RefreshTokenResponse refreshAdminAccessToken(RefreshTokenRequest request) {
+        return refreshAccessTokenInternal(request, User.Role.ADMIN);
+    }
+
+    private RefreshTokenResponse refreshAccessTokenInternal(RefreshTokenRequest request, User.Role requiredRole) {
         
         String refreshToken = request.getRefreshToken();
         
@@ -363,11 +402,19 @@ public class AuthService {
         // 5. 사용자 정보 조회
         User user = userRepository.findById(storedToken.getUserId())
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        if (requiredRole != null && user.getRole() != requiredRole) {
+            throw new IllegalArgumentException("관리자 리프레시 토큰이 아닙니다.");
+        }
         
         // 6. 새로운 액세스 토큰 생성
-        String newAccessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail());
+        String newAccessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name());
         
-        log.info("액세스 토큰 갱신 완료: userId={}, email={}", user.getId(), user.getEmail());
+        if (requiredRole == User.Role.ADMIN) {
+            log.info("관리자 액세스 토큰 갱신 완료: userId={}, email={}", user.getId(), user.getEmail());
+        } else {
+            log.info("액세스 토큰 갱신 완료: userId={}, email={}", user.getId(), user.getEmail());
+        }
         
         // 7. 응답 생성
         return RefreshTokenResponse.builder()
@@ -410,6 +457,7 @@ public class AuthService {
                 .name(user.getName())
                 .phone(user.getPhone())
                 .provider(user.getProvider().name())
+                .role(user.getRole().name())
                 .isActive(user.getIsActive())
                 .createdAt(user.getCreatedAt())
                 .build();

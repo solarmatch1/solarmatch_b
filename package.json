@@ -4,9 +4,12 @@
   "description": "SolarMatch Backend Commit Script",
   "type": "module",
   "scripts": {
-    "commit": "node commit.mjs"
+    "commit": "node commit.mjs",
+    "create-admin": "node scripts/create-admin.js"
   },
   "dependencies": {
-    "inquirer": "^9.2.12"
+    "bcryptjs": "^2.4.3",
+    "inquirer": "^9.2.12",
+    "mysql2": "^3.11.0"
   }
 }

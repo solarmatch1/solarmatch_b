@@ -38,10 +38,11 @@ public class JwtUtil {
     /**
      * 액세스 토큰 생성
      */
-    public String generateAccessToken(Integer userId, String email) {
+    public String generateAccessToken(Integer userId, String email, String role) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
         claims.put("email", email);
+        claims.put("role", role);
         claims.put("type", "access");
 
         return Jwts.builder()
@@ -56,10 +57,11 @@ public class JwtUtil {
     /**
      * 리프레시 토큰 생성
      */
-    public String generateRefreshToken(Integer userId, String email) {
+    public String generateRefreshToken(Integer userId, String email, String role) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
         claims.put("email", email);
+        claims.put("role", role);
         claims.put("type", "refresh");
 
         return Jwts.builder()
@@ -93,6 +95,14 @@ public class JwtUtil {
     public String getTokenType(String token) {
         Claims claims = parseToken(token);
         return claims.get("type", String.class);
+    }
+
+    /**
+     * 토큰에서 역할 추출
+     */
+    public String getRoleFromToken(String token) {
+        Claims claims = parseToken(token);
+        return claims.get("role", String.class);
     }
 
     /**

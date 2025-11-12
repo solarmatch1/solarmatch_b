@@ -73,7 +73,8 @@ public class AuthController {
                       "- KAKAO 계정: 카카오 로그인 사용 (별도 API)\n\n" +
                       "**응답:**\n" +
                       "- 액세스 토큰 (유효기간: 15분): API 호출 시 사용\n" +
-                      "- 리프레시 토큰 (유효기간: 7일): 액세스 토큰 갱신용\n\n" +
+                      "- 리프레시 토큰 (유효기간: 7일): 액세스 토큰 갱신용\n" +
+                      "- 사용자 역할 (USER/ADMIN)\n\n" +
                       "**사용 방법:**\n" +
                       "```\n" +
                       "Authorization: Bearer {accessToken}\n" +
@@ -191,6 +192,7 @@ public class AuthController {
                       "**응답 정보:**\n" +
                       "- 사용자 ID, 이메일, 이름, 전화번호\n" +
                       "- 가입 방법 (LOCAL/KAKAO)\n" +
+                      "- 역할 정보 (USER/ADMIN)\n" +
                       "- 계정 활성화 여부\n" +
                       "- 가입일\n\n" +
                       "**헤더 형식:**\n" +

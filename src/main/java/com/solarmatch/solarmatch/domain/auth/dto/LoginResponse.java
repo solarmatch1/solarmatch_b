@@ -40,5 +40,10 @@ public class LoginResponse {
     @Schema(description = "사용자 이름", example = "홍길동",
             requiredMode = Schema.RequiredMode.REQUIRED)
     private String name;
+
+    @Schema(description = "사용자 역할", example = "USER",
+            allowableValues = {"USER", "ADMIN"},
+            requiredMode = Schema.RequiredMode.REQUIRED)
+    private String role;
 }
 
