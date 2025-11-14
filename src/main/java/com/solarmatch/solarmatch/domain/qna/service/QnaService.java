@@ -6,8 +6,13 @@ import com.solarmatch.solarmatch.domain.qna.dto.QnaResponse;
 import com.solarmatch.solarmatch.domain.qna.dto.QnaUpdateResponse;
 import com.solarmatch.solarmatch.domain.qna.entity.Qna;
 import com.solarmatch.solarmatch.domain.qna.repository.QnaRepository;
+import com.solarmatch.solarmatch.global.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,15 +40,28 @@ public class QnaService {
     }
 
     /**
-     * 관리자용: 모든 QnA 목록 조회
+     * 관리자용: 모든 QnA 목록 조회 (페이지네이션)
      */
-    public List<QnaUpdateResponse> getAllQnaList() {
-        List<Qna> qnaList = qnaRepository.findByIsActiveTrueOrderByCreatedAtDesc();
-        log.info("관리자: 활성화된 QnA 조회: {}개", qnaList.size());
+    public PageResponse<QnaUpdateResponse> getAllQnaList(int page, int pageSize) {
+        // 페이지는 1부터 시작하므로 0부터 시작하는 인덱스로 변환
+        Pageable pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
         
-        return qnaList.stream()
+        Page<Qna> qnaPage = qnaRepository.findAllByOrderByCreatedAtDesc(pageable);
+        log.info("관리자: QnA 조회 - 페이지: {}, 페이지 크기: {}, 전체: {}개", page, pageSize, qnaPage.getTotalElements());
+        
+        List<QnaUpdateResponse> qnaList = qnaPage.getContent().stream()
                 .map(QnaUpdateResponse::from)
                 .collect(Collectors.toList());
+        
+        return PageResponse.<QnaUpdateResponse>builder()
+                .data(qnaList)
+                .total(qnaPage.getTotalElements())
+                .page(page)
+                .pageSize(pageSize)
+                .totalPages(qnaPage.getTotalPages())
+                .hasPrevious(qnaPage.hasPrevious())
+                .hasNext(qnaPage.hasNext())
+                .build();
     }
 
     /**
