@@ -19,7 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/image")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "07. 사용자 - 이미지 업로드", description = "이미지 업로드 API (S3)")
+@Tag(name = "09. 사용자 - 이미지 업로드", description = "이미지 업로드 API (S3)")
 public class ImageController {
     
     private final ImageService imageService;
