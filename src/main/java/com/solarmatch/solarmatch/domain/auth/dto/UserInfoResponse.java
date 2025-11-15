@@ -1,5 +1,6 @@
 package com.solarmatch.solarmatch.domain.auth.dto;
 
+import com.solarmatch.solarmatch.domain.partner.dto.PartnerResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -51,5 +52,8 @@ public class UserInfoResponse {
     @Schema(description = "가입일", example = "2024-01-15T09:30:00",
             requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createdAt;
+
+    @Schema(description = "파트너 정보 (파트너인 경우에만 포함)", example = "null")
+    private PartnerResponse partner;
 }
 

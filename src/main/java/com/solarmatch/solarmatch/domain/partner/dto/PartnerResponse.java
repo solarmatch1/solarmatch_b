@@ -26,8 +26,14 @@ public class PartnerResponse {
     @Schema(description = "업체명", example = "태양광 전문 설치업체")
     private String companyName;
 
-    @Schema(description = "업체 주소", example = "서울특별시 강남구 테헤란로 123")
-    private String address;
+    @Schema(description = "업체 기본 주소", example = "서울특별시 강남구 테헤란로 123")
+    private String baseAddress;
+
+    @Schema(description = "업체 상세 주소", example = "101호")
+    private String detailAddress;
+
+    @Schema(description = "업체 로고 이미지 URL (S3)", example = "https://s3.amazonaws.com/bucket/logo.png")
+    private String logoUrl;  // Image 엔티티에서 조회한 URL
 
     @Schema(description = "업체 전화번호", example = "02-1234-5678")
     private String phone;
@@ -57,23 +63,14 @@ public class PartnerResponse {
     private LocalDateTime updatedAt;
 
     /**
-     * Entity to DTO
+     * Entity to DTO (deprecated - use PartnerService.toPartnerResponse instead)
+     * @deprecated Use PartnerService.toPartnerResponse() which includes logo URL lookup
      */
+    @Deprecated
     public static PartnerResponse from(Partner partner) {
-        return PartnerResponse.builder()
-                .userId(partner.getUser().getId())
-                .companyName(partner.getCompanyName())
-                .address(partner.getAddress())
-                .phone(partner.getPhone())
-                .representativeName(partner.getRepresentativeName())
-                .companyEmail(partner.getCompanyEmail())
-                .experienceYears(partner.getExperienceYears())
-                .serviceAreas(partner.getServiceAreas())
-                .companyIntroduction(partner.getCompanyIntroduction())
-                .status(partner.getStatus().name())
-                .createdAt(partner.getCreatedAt())
-                .updatedAt(partner.getUpdatedAt())
-                .build();
+        // 이 메서드는 더 이상 사용되지 않습니다.
+        // PartnerService.toPartnerResponse()를 사용하세요.
+        throw new UnsupportedOperationException("Use PartnerService.toPartnerResponse() instead");
     }
 }
 

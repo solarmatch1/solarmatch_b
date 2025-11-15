@@ -194,7 +194,12 @@ public class AuthController {
                       "- 가입 방법 (LOCAL/KAKAO)\n" +
                       "- 역할 정보 (USER/ADMIN)\n" +
                       "- 계정 활성화 여부\n" +
-                      "- 가입일\n\n" +
+                      "- 가입일\n" +
+                      "- 파트너 정보 (파트너인 경우에만 포함)\n\n" +
+                      "**파트너 정보 포함 조건:**\n" +
+                      "- 사용자가 파트너로 등록된 경우\n" +
+                      "- 파트너 정보에는 업체명, 주소, 로고, 상태 등이 포함됩니다\n" +
+                      "- 파트너가 아닌 경우 partner 필드는 null입니다\n\n" +
                       "**헤더 형식:**\n" +
                       "```\n" +
                       "Authorization: Bearer {accessToken}\n" +
@@ -338,6 +343,55 @@ public class AuthController {
             log.error("비밀번호 재설정 중 오류 발생: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("비밀번호 재설정 처리 중 오류가 발생했습니다."));
+        }
+    }
+    
+    /**
+     * 회원 탈퇴
+     */
+    @DeleteMapping("/withdraw")
+    @Operation(
+        summary = "회원 탈퇴",
+        description = "현재 로그인한 사용자의 계정을 탈퇴합니다 (소프트 삭제).\n\n" +
+                      "**처리 내용:**\n" +
+                      "- deleted_at에 탈퇴 날짜 기록\n" +
+                      "- is_active = false로 변경\n" +
+                      "- 리프레시 토큰 삭제\n" +
+                      "- 비밀번호 재설정 토큰 삭제\n" +
+                      "- 실제 DB에서는 삭제되지 않음\n\n" +
+                      "**주의사항:**\n" +
+                      "- 관리자 계정은 탈퇴할 수 없습니다\n" +
+                      "- 탈퇴 후 복구는 불가능합니다\n" +
+                      "- 탈퇴한 계정으로는 로그인할 수 없습니다\n\n" +
+                      "**헤더 형식:**\n" +
+                      "```\n" +
+                      "Authorization: Bearer {accessToken}\n" +
+                      "```"
+    )
+    public ResponseEntity<ApiResponse<Void>> withdraw(
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authHeader) {
+        
+        try {
+            // Bearer 토큰에서 실제 토큰 추출
+            String token = authHeader.replace("Bearer ", "");
+            
+            // 토큰에서 사용자 ID 추출
+            Integer userId = jwtUtil.getUserIdFromToken(token);
+            
+            // 탈퇴 처리
+            authService.deleteAccount(userId);
+            
+            return ResponseEntity.ok(ApiResponse.success("회원 탈퇴가 완료되었습니다.", null));
+            
+        } catch (IllegalArgumentException e) {
+            log.error("회원 탈퇴 실패 (검증 오류): {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+            
+        } catch (Exception e) {
+            log.error("회원 탈퇴 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("회원 탈퇴 처리 중 오류가 발생했습니다."));
         }
     }
 }

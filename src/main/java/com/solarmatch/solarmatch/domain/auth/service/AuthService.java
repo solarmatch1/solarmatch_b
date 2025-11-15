@@ -9,6 +9,10 @@ import com.solarmatch.solarmatch.domain.auth.repository.RefreshTokenRepository;
 import com.solarmatch.solarmatch.domain.auth.repository.UserRepository;
 import com.solarmatch.solarmatch.domain.email.repository.EmailVerificationRepository;
 import com.solarmatch.solarmatch.domain.email.service.EmailService;
+import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
+import com.solarmatch.solarmatch.domain.partner.dto.PartnerResponse;
+import com.solarmatch.solarmatch.domain.partner.entity.Partner;
+import com.solarmatch.solarmatch.domain.partner.repository.PartnerRepository;
 import com.solarmatch.solarmatch.domain.sms.repository.SmsVerificationRepository;
 import com.solarmatch.solarmatch.global.util.JwtUtil;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +40,8 @@ public class AuthService {
     private final JwtUtil jwtUtil;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final EmailService emailService;
+    private final PartnerRepository partnerRepository;
+    private final ImageRepository imageRepository;
 
     @Value("${app.frontend.reset-password-url:https://www.solarmatch.co.kr/reset-password}")
     private String resetPasswordBaseUrl;
@@ -450,7 +456,12 @@ public class AuthService {
             throw new IllegalArgumentException("탈퇴한 계정입니다.");
         }
         
-        // 3. 응답 생성
+        // 3. 파트너 정보 조회 (있는 경우)
+        PartnerResponse partnerResponse = partnerRepository.findByUserIdAndDeletedAtIsNull(userId)
+                .map(this::toPartnerResponse)
+                .orElse(null);
+        
+        // 4. 응답 생성
         return UserInfoResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
@@ -460,7 +471,69 @@ public class AuthService {
                 .role(user.getRole().name())
                 .isActive(user.getIsActive())
                 .createdAt(user.getCreatedAt())
+                .partner(partnerResponse)
                 .build();
+    }
+    
+    /**
+     * Partner Entity를 PartnerResponse로 변환 (로고 이미지 URL 포함)
+     */
+    private PartnerResponse toPartnerResponse(Partner partner) {
+        final String[] logoUrl = {null};
+        if (partner.getLogoImageId() != null) {
+            imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
+                    .ifPresent(image -> logoUrl[0] = image.getUrl());
+        }
+
+        return PartnerResponse.builder()
+                .userId(partner.getUser().getId())
+                .companyName(partner.getCompanyName())
+                .baseAddress(partner.getBaseAddress())
+                .detailAddress(partner.getDetailAddress())
+                .logoUrl(logoUrl[0])
+                .phone(partner.getPhone())
+                .representativeName(partner.getRepresentativeName())
+                .companyEmail(partner.getCompanyEmail())
+                .experienceYears(partner.getExperienceYears())
+                .serviceAreas(partner.getServiceAreas())
+                .companyIntroduction(partner.getCompanyIntroduction())
+                .status(partner.getStatus().name())
+                .createdAt(partner.getCreatedAt())
+                .updatedAt(partner.getUpdatedAt())
+                .build();
+    }
+    
+    /**
+     * 회원 탈퇴 (사용자 본인)
+     */
+    @Transactional
+    public void deleteAccount(Integer userId) {
+        // 1. 사용자 조회
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        
+        // 2. 이미 탈퇴한 계정인지 확인
+        if (user.getDeletedAt() != null) {
+            throw new IllegalArgumentException("이미 탈퇴한 계정입니다.");
+        }
+        
+        // 3. 관리자 계정은 탈퇴 불가
+        if (user.getRole() == User.Role.ADMIN) {
+            throw new IllegalArgumentException("관리자 계정은 탈퇴할 수 없습니다.");
+        }
+        
+        // 4. 탈퇴 처리 (소프트 삭제)
+        user.delete();
+        userRepository.save(user);
+        
+        // 5. 관련 데이터 정리
+        // 리프레시 토큰 삭제
+        refreshTokenRepository.findByUserId(userId).ifPresent(refreshTokenRepository::delete);
+        
+        // 비밀번호 재설정 토큰 삭제
+        passwordResetTokenRepository.deleteByUserId(userId);
+        
+        log.info("회원 탈퇴 완료: userId={}, email={}", userId, user.getEmail());
     }
     
     /**

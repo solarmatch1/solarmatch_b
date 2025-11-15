@@ -73,6 +73,11 @@ jobs:
               -e AWS_SNS_SECRET_KEY=${{ secrets.AWS_SNS_SECRET_KEY }} \
               -e AWS_SNS_REGION=${{ secrets.AWS_SNS_REGION }} \
               -e AWS_SNS_SENDER_ID=${{ secrets.AWS_SNS_SENDER_ID }} \
+              -e AWS_S3_ACCESS_KEY=${{ secrets.AWS_S3_ACCESS_KEY }} \
+              -e AWS_S3_SECRET_KEY=${{ secrets.AWS_S3_SECRET_KEY }} \
+              -e AWS_S3_REGION=${{ secrets.AWS_S3_REGION }} \
+              -e AWS_S3_BUCKET_NAME=${{ secrets.AWS_S3_BUCKET_NAME }} \
+              -e AWS_S3_BASE_URL=${{ secrets.AWS_S3_BASE_URL }} \
               ${{ secrets.DOCKER_IMAGE_NAME }}
 
             # 컨테이너 상태 확인

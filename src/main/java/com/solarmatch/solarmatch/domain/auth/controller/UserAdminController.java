@@ -167,5 +167,45 @@ public class UserAdminController {
                     .body(ApiResponse.error("회원 정보 수정 중 오류가 발생했습니다."));
         }
     }
+    
+    /**
+     * 회원 탈퇴 처리 (관리자용)
+     */
+    @DeleteMapping("/{id}")
+    @Operation(
+        summary = "회원 탈퇴 처리",
+        description = "회원을 탈퇴 처리합니다 (소프트 삭제).\n\n" +
+                      "**관리자 전용**\n" +
+                      "- deleted_at에 탈퇴 날짜 기록\n" +
+                      "- is_active = false로 변경\n" +
+                      "- 파트너 정보가 있으면 함께 삭제 처리\n" +
+                      "- 실제 DB에서는 삭제되지 않음\n\n" +
+                      "**주의사항:**\n" +
+                      "- 관리자 계정은 탈퇴시킬 수 없습니다\n" +
+                      "- 탈퇴 후 복구는 불가능합니다"
+    )
+    public ResponseEntity<ApiResponse<Void>> deleteUser(
+            @Parameter(description = "회원 ID", example = "1")
+            @PathVariable Integer id) {
+        
+        log.info("관리자: 회원 탈퇴 처리 요청 - id={}", id);
+        
+        try {
+            userAdminService.deleteUser(id);
+            return ResponseEntity.ok(
+                ApiResponse.success("회원 탈퇴 처리가 완료되었습니다.", null)
+            );
+            
+        } catch (IllegalArgumentException e) {
+            log.error("회원 탈퇴 처리 실패: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+            
+        } catch (Exception e) {
+            log.error("회원 탈퇴 처리 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("회원 탈퇴 처리 중 오류가 발생했습니다."));
+        }
+    }
 }
 

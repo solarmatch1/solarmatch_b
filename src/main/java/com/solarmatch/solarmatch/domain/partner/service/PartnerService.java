@@ -2,6 +2,8 @@ package com.solarmatch.solarmatch.domain.partner.service;
 
 import com.solarmatch.solarmatch.domain.auth.entity.User;
 import com.solarmatch.solarmatch.domain.auth.repository.UserRepository;
+import com.solarmatch.solarmatch.domain.image.entity.Image;
+import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
 import com.solarmatch.solarmatch.domain.partner.dto.PartnerRequest;
 import com.solarmatch.solarmatch.domain.partner.dto.PartnerResponse;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
@@ -26,6 +28,7 @@ public class PartnerService {
 
     private final PartnerRepository partnerRepository;
     private final UserRepository userRepository;
+    private final ImageRepository imageRepository;
 
     /**
      * 파트너 신청
@@ -36,22 +39,41 @@ public class PartnerService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
-        // 이미 신청한 파트너가 있는지 확인 (대기 중이거나 승인된 경우)
+        // 이미 신청한 파트너가 있는지 확인 (대기 중, 승인된 경우, 또는 반려된 경우)
         partnerRepository.findByUserIdAndDeletedAtIsNull(userId)
                 .ifPresent(partner -> {
+                    log.warn("기존 파트너 신청 발견: userId={}, status={}, partnerId={}", 
+                            userId, partner.getStatus(), partner.getId());
                     if (partner.getStatus() == Partner.Status.PENDING) {
                         throw new IllegalArgumentException("이미 파트너 신청이 진행 중입니다.");
                     }
                     if (partner.getStatus() == Partner.Status.APPROVED) {
                         throw new IllegalArgumentException("이미 승인된 파트너입니다.");
                     }
+                    if (partner.getStatus() == Partner.Status.REJECTED) {
+                        throw new IllegalArgumentException("반려된 파트너 신청이 있습니다. 재신청할 수 없습니다.");
+                    }
                 });
+
+        // 로고 이미지 검증 (logoImageId가 제공된 경우)
+        Image logoImage = null;
+        if (request.getLogoImageId() != null) {
+            logoImage = imageRepository.findByIdAndDeletedAtIsNull(request.getLogoImageId())
+                    .orElseThrow(() -> new IllegalArgumentException("로고 이미지를 찾을 수 없습니다."));
+            
+            // 이미지 타입이 LOGO인지 확인
+            if (logoImage.getImageType() != Image.ImageType.LOGO) {
+                throw new IllegalArgumentException("로고 이미지 타입이 아닙니다.");
+            }
+        }
 
         // 파트너 신청 생성
         Partner partner = Partner.builder()
                 .user(user)
                 .companyName(request.getCompanyName())
-                .address(request.getAddress())
+                .baseAddress(request.getBaseAddress())
+                .detailAddress(request.getDetailAddress())
+                .logoImageId(request.getLogoImageId())
                 .phone(request.getPhone())
                 .representativeName(request.getRepresentativeName())
                 .companyEmail(request.getCompanyEmail())
@@ -61,9 +83,16 @@ public class PartnerService {
                 .build();
 
         Partner savedPartner = partnerRepository.save(partner);
+        
+        // 로고 이미지에 파트너 ID 연결 (이미지가 있는 경우)
+        if (logoImage != null && logoImage.getPartner() == null) {
+            logoImage.setPartner(savedPartner);
+            imageRepository.save(logoImage);
+        }
+        
         log.info("파트너 신청 완료: id={}, userId={}, companyName={}", savedPartner.getId(), userId, savedPartner.getCompanyName());
 
-        return PartnerResponse.from(savedPartner);
+        return toPartnerResponse(savedPartner);
     }
 
     /**
@@ -83,7 +112,7 @@ public class PartnerService {
                 page, pageSize, status, partnerPage.getTotalElements());
         
         List<PartnerResponse> partnerList = partnerPage.getContent().stream()
-                .map(PartnerResponse::from)
+                .map(this::toPartnerResponse)
                 .collect(Collectors.toList());
         
         return PageResponse.<PartnerResponse>builder()
@@ -105,7 +134,7 @@ public class PartnerService {
                 .orElseThrow(() -> new IllegalArgumentException("파트너를 찾을 수 없습니다."));
         
         log.info("관리자: 파트너 상세 조회 - id={}", id);
-        return PartnerResponse.from(partner);
+        return toPartnerResponse(partner);
     }
 
     /**
@@ -116,7 +145,35 @@ public class PartnerService {
                 .orElseThrow(() -> new IllegalArgumentException("파트너 신청 내역이 없습니다."));
         
         log.info("사용자 파트너 신청 조회: userId={}, id={}", userId, partner.getId());
-        return PartnerResponse.from(partner);
+        return toPartnerResponse(partner);
+    }
+
+    /**
+     * Partner Entity를 PartnerResponse로 변환 (로고 이미지 URL 포함)
+     */
+    private PartnerResponse toPartnerResponse(Partner partner) {
+        final String[] logoUrl = {null};
+        if (partner.getLogoImageId() != null) {
+            imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
+                    .ifPresent(image -> logoUrl[0] = image.getUrl());
+        }
+
+        return PartnerResponse.builder()
+                .userId(partner.getUser().getId())
+                .companyName(partner.getCompanyName())
+                .baseAddress(partner.getBaseAddress())
+                .detailAddress(partner.getDetailAddress())
+                .logoUrl(logoUrl[0])
+                .phone(partner.getPhone())
+                .representativeName(partner.getRepresentativeName())
+                .companyEmail(partner.getCompanyEmail())
+                .experienceYears(partner.getExperienceYears())
+                .serviceAreas(partner.getServiceAreas())
+                .companyIntroduction(partner.getCompanyIntroduction())
+                .status(partner.getStatus().name())
+                .createdAt(partner.getCreatedAt())
+                .updatedAt(partner.getUpdatedAt())
+                .build();
     }
 }
 

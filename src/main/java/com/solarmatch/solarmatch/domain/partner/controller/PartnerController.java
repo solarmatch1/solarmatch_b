@@ -32,16 +32,23 @@ public class PartnerController {
         summary = "파트너 신청",
         description = "파트너로 신청합니다.\n\n" +
                       "**필수 정보:**\n" +
-                      "- 업체명\n" +
-                      "- 업체 주소\n" +
-                      "- 업체 전화번호\n" +
-                      "- 대표자 성명\n" +
-                      "- 업체 이메일 주소\n" +
-                      "- 활동경력 (년)\n" +
-                      "- 활동 가능 지역 (최대 3개)\n\n" +
+                      "- 업체명 (companyName)\n" +
+                      "- 업체 기본 주소 (baseAddress)\n" +
+                      "- 업체 상세 주소 (detailAddress)\n" +
+                      "- 업체 전화번호 (phone)\n" +
+                      "- 대표자 성명 (representativeName)\n" +
+                      "- 업체 이메일 주소 (companyEmail)\n" +
+                      "- 활동경력 (experienceYears)\n" +
+                      "- 활동 가능 지역 (serviceAreas, 최대 3개)\n" +
+                      "- 로고 이미지 ID (logoImageId, 선택사항)\n\n" +
                       "**주의사항:**\n" +
-                      "- 이미 신청한 경우 재신청 불가\n" +
-                      "- 승인된 파트너는 재신청 불가"
+                      "- 이미 대기 중인 신청이 있으면 재신청 불가 (PENDING 상태)\n" +
+                      "- 이미 승인된 파트너는 재신청 불가 (APPROVED 상태)\n" +
+                      "- 반려된 파트너 신청이 있으면 재신청 불가 (REJECTED 상태)\n\n" +
+                      "**에러 메시지:**\n" +
+                      "- \"이미 파트너 신청이 진행 중입니다.\" - 대기 중인 신청이 있는 경우\n" +
+                      "- \"이미 승인된 파트너입니다.\" - 승인된 파트너인 경우\n" +
+                      "- \"반려된 파트너 신청이 있습니다. 재신청할 수 없습니다.\" - 반려된 신청이 있는 경우"
     )
     public ResponseEntity<ApiResponse<PartnerResponse>> applyPartner(
             @Parameter(hidden = true) @RequestHeader("Authorization") String authHeader,
@@ -62,12 +69,19 @@ public class PartnerController {
             );
 
         } catch (IllegalArgumentException e) {
-            log.error("파트너 신청 실패 (검증 오류): {}", e.getMessage());
+            log.warn("파트너 신청 실패 (검증 오류): {}", e.getMessage());
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(e.getMessage()));
 
         } catch (Exception e) {
-            log.error("파트너 신청 중 오류 발생: {}", e.getMessage(), e);
+            log.error("파트너 신청 중 오류 발생: {}, 예외 타입: {}", e.getMessage(), e.getClass().getName(), e);
+            // IllegalArgumentException이 다른 예외로 래핑된 경우를 대비
+            Throwable cause = e.getCause();
+            if (cause instanceof IllegalArgumentException) {
+                log.warn("원인 예외 (IllegalArgumentException): {}", cause.getMessage());
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error(cause.getMessage()));
+            }
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("파트너 신청 중 오류가 발생했습니다."));
         }

@@ -35,7 +35,7 @@ public class UserAdminDetailResponse {
     @Schema(description = "가입 방법", example = "LOCAL", allowableValues = {"LOCAL", "KAKAO"})
     private String provider;
 
-    @Schema(description = "사용자 역할", example = "USER", allowableValues = {"USER", "ADMIN"})
+    @Schema(description = "사용자 역할", example = "USER", allowableValues = {"USER", "ADMIN", "PARTNER"})
     private String role;
 
     @Schema(description = "계정 활성화 여부", example = "true")
@@ -68,8 +68,14 @@ public class UserAdminDetailResponse {
         @Schema(description = "업체명", example = "태양광 전문 설치업체")
         private String companyName;
 
-        @Schema(description = "업체 주소", example = "서울특별시 강남구 테헤란로 123")
-        private String address;
+        @Schema(description = "업체 기본 주소", example = "서울특별시 강남구 테헤란로 123")
+        private String baseAddress;
+
+        @Schema(description = "업체 상세 주소", example = "101호")
+        private String detailAddress;
+
+        @Schema(description = "업체 로고 이미지 URL (S3)", example = "https://s3.amazonaws.com/bucket/logo.png")
+        private String logoUrl;
 
         @Schema(description = "업체 전화번호", example = "02-1234-5678")
         private String phone;
@@ -102,7 +108,7 @@ public class UserAdminDetailResponse {
     /**
      * Entity to DTO
      */
-    public static UserAdminDetailResponse from(User user, Partner partner) {
+    public static UserAdminDetailResponse from(User user, Partner partner, String logoUrl) {
         UserAdminDetailResponseBuilder builder = UserAdminDetailResponse.builder()
                 .id(user.getId())
                 .name(user.getName())
@@ -118,9 +124,11 @@ public class UserAdminDetailResponse {
         // 파트너 정보가 있으면 추가
         if (partner != null) {
             PartnerInfo partnerInfo = PartnerInfo.builder()
-                    .userId(partner.getUser().getId())
+                    .userId(user.getId())  // Lazy Loading 방지를 위해 이미 조회된 user 사용
                     .companyName(partner.getCompanyName())
-                    .address(partner.getAddress())
+                    .baseAddress(partner.getBaseAddress())
+                    .detailAddress(partner.getDetailAddress())
+                    .logoUrl(logoUrl)
                     .phone(partner.getPhone())
                     .representativeName(partner.getRepresentativeName())
                     .companyEmail(partner.getCompanyEmail())

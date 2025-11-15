@@ -68,6 +68,14 @@ public class User {
         updatedAt = LocalDateTime.now();
     }
     
+    /**
+     * 회원 탈퇴 처리 (소프트 삭제)
+     */
+    public void delete() {
+        this.deletedAt = LocalDateTime.now();
+        this.isActive = false;
+    }
+    
     public enum Provider {
         LOCAL("local"),
         KAKAO("kakao");
@@ -85,7 +93,8 @@ public class User {
 
     public enum Role {
         USER,
-        ADMIN
+        ADMIN,
+        PARTNER
     }
 }
 

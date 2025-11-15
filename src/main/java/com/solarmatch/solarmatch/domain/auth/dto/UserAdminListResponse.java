@@ -71,8 +71,14 @@ public class UserAdminListResponse {
         @Schema(description = "업체명", example = "태양광 전문 설치업체")
         private String companyName;
 
-        @Schema(description = "업체 주소", example = "서울특별시 강남구 테헤란로 123")
-        private String address;
+        @Schema(description = "업체 기본 주소", example = "서울특별시 강남구 테헤란로 123")
+        private String baseAddress;
+
+        @Schema(description = "업체 상세 주소", example = "101호")
+        private String detailAddress;
+
+        @Schema(description = "업체 로고 이미지 URL (S3)", example = "https://s3.amazonaws.com/bucket/logo.png")
+        private String logoUrl;
 
         @Schema(description = "업체 전화번호", example = "02-1234-5678")
         private String phone;
@@ -118,11 +124,13 @@ public class UserAdminListResponse {
     /**
      * Entity to DTO - 파트너
      */
-    public static UserAdminListResponse fromPartner(Partner partner) {
+    public static UserAdminListResponse fromPartner(Partner partner, String logoUrl) {
         PartnerInfo partnerInfo = PartnerInfo.builder()
                 .userId(partner.getUser().getId())
                 .companyName(partner.getCompanyName())
-                .address(partner.getAddress())
+                .baseAddress(partner.getBaseAddress())
+                .detailAddress(partner.getDetailAddress())
+                .logoUrl(logoUrl)
                 .phone(partner.getPhone())
                 .representativeName(partner.getRepresentativeName())
                 .companyEmail(partner.getCompanyEmail())

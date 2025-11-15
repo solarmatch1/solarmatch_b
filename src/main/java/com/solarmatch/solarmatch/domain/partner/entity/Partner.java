@@ -38,10 +38,22 @@ public class Partner {
     private String companyName;
 
     /**
-     * 업체 주소
+     * 업체 기본 주소
      */
-    @Column(nullable = false, length = 255)
-    private String address;
+    @Column(name = "base_address", nullable = false, length = 255)
+    private String baseAddress;
+
+    /**
+     * 업체 상세 주소
+     */
+    @Column(name = "detail_address", nullable = false, length = 255)
+    private String detailAddress;
+
+    /**
+     * 로고 이미지 ID (images 테이블 참조)
+     */
+    @Column(name = "logo_image_id")
+    private Integer logoImageId;
 
     /**
      * 업체 전화번호

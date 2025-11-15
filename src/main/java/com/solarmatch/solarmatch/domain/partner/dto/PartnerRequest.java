@@ -18,10 +18,18 @@ public class PartnerRequest {
     @Size(max = 100, message = "업체명은 100자 이내로 입력해주세요.")
     private String companyName;
 
-    @Schema(description = "업체 주소", example = "서울특별시 강남구 테헤란로 123", requiredMode = Schema.RequiredMode.REQUIRED)
-    @NotBlank(message = "업체 주소를 입력해주세요.")
-    @Size(max = 255, message = "주소는 255자 이내로 입력해주세요.")
-    private String address;
+    @Schema(description = "업체 기본 주소", example = "서울특별시 강남구 테헤란로 123", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "업체 기본 주소를 입력해주세요.")
+    @Size(max = 255, message = "기본 주소는 255자 이내로 입력해주세요.")
+    private String baseAddress;
+
+    @Schema(description = "업체 상세 주소", example = "101호", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "업체 상세 주소를 입력해주세요.")
+    @Size(max = 255, message = "상세 주소는 255자 이내로 입력해주세요.")
+    private String detailAddress;
+
+    @Schema(description = "로고 이미지 ID (이미지 업로드 API로 업로드 후 받은 ID)", example = "1")
+    private Integer logoImageId;
 
     @Schema(description = "업체 전화번호", example = "02-1234-5678", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "업체 전화번호를 입력해주세요.")

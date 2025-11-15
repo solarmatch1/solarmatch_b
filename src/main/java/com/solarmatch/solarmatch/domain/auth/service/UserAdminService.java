@@ -5,6 +5,7 @@ import com.solarmatch.solarmatch.domain.auth.dto.UserAdminListResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminUpdateRequest;
 import com.solarmatch.solarmatch.domain.auth.entity.User;
 import com.solarmatch.solarmatch.domain.auth.repository.UserRepository;
+import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
 import com.solarmatch.solarmatch.domain.partner.repository.PartnerRepository;
 import com.solarmatch.solarmatch.global.dto.PageResponse;
@@ -27,6 +28,7 @@ public class UserAdminService {
 
     private final UserRepository userRepository;
     private final PartnerRepository partnerRepository;
+    private final ImageRepository imageRepository;
 
     /**
      * 관리자용: 회원 목록 조회 (페이지네이션)
@@ -48,7 +50,10 @@ public class UserAdminService {
             Page<Partner> partnerPage = partnerRepository.findAllByDeletedAtIsNullOrderByCreatedAtDesc(pageable);
             
             resultList = partnerPage.getContent().stream()
-                    .map(UserAdminListResponse::fromPartner)
+                    .map(partner -> {
+                        String logoUrl = getLogoUrl(partner);
+                        return UserAdminListResponse.fromPartner(partner, logoUrl);
+                    })
                     .collect(Collectors.toList());
             
             total = partnerPage.getTotalElements();
@@ -90,14 +95,29 @@ public class UserAdminService {
      * 관리자용: 회원 상세 조회
      */
     public UserAdminDetailResponse getUserDetail(Integer id) {
-        User user = userRepository.findByIdAndDeletedAtIsNull(id)
-                .orElseThrow(() -> new IllegalArgumentException("회원을 찾을 수 없습니다."));
-        
-        // 파트너 정보 조회 (있는 경우)
-        Partner partner = partnerRepository.findByUserIdAndDeletedAtIsNull(user.getId()).orElse(null);
-        
-        log.info("관리자: 회원 상세 조회 - id={}, hasPartner={}", id, partner != null);
-        return UserAdminDetailResponse.from(user, partner);
+        try {
+            User user = userRepository.findByIdAndDeletedAtIsNull(id)
+                    .orElseThrow(() -> new IllegalArgumentException("회원을 찾을 수 없습니다."));
+            
+            log.info("관리자: 회원 조회 완료 - id={}, role={}, provider={}", id, user.getRole(), user.getProvider());
+            
+            // 파트너 정보 조회 (있는 경우)
+            Partner partner = partnerRepository.findByUserIdAndDeletedAtIsNull(user.getId()).orElse(null);
+            
+            if (partner != null) {
+                log.info("관리자: 파트너 정보 조회 완료 - partnerId={}, status={}, serviceAreas={}", 
+                        partner.getId(), partner.getStatus(), partner.getServiceAreas());
+            }
+            
+            log.info("관리자: 회원 상세 조회 - id={}, hasPartner={}", id, partner != null);
+            String logoUrl = getLogoUrl(partner);
+            UserAdminDetailResponse response = UserAdminDetailResponse.from(user, partner, logoUrl);
+            log.info("관리자: DTO 변환 완료 - id={}", id);
+            return response;
+        } catch (Exception e) {
+            log.error("관리자: 회원 상세 조회 중 오류 - id={}, error={}", id, e.getMessage(), e);
+            throw e;
+        }
     }
 
     /**
@@ -120,10 +140,22 @@ public class UserAdminService {
         if (request.getPartnerStatus() != null && !request.getPartnerStatus().trim().isEmpty()) {
             try {
                 Partner.Status newStatus = Partner.Status.valueOf(request.getPartnerStatus().toUpperCase());
+                Partner.Status oldStatus = partner.getStatus();
+                
                 if (newStatus == Partner.Status.APPROVED) {
                     partner.approve();
+                    // 파트너 승인 시 User의 role을 PARTNER로 변경
+                    if (oldStatus != Partner.Status.APPROVED) {
+                        user.setRole(User.Role.PARTNER);
+                        log.info("관리자: 파트너 승인으로 User role 변경 - userId={}, role=PARTNER", user.getId());
+                    }
                 } else if (newStatus == Partner.Status.REJECTED) {
                     partner.reject();
+                    // 파트너 반려 시 User의 role을 USER로 변경
+                    if (oldStatus == Partner.Status.APPROVED) {
+                        user.setRole(User.Role.USER);
+                        log.info("관리자: 파트너 반려로 User role 변경 - userId={}, role=USER", user.getId());
+                    }
                 } else {
                     partner.setStatus(newStatus);
                 }
@@ -139,11 +171,53 @@ public class UserAdminService {
             log.info("관리자: 업체 소개글 수정 - id={}", partner.getId());
         }
         
-        // 저장
+        // 저장 (User와 Partner 모두 저장)
+        userRepository.save(user);
         partnerRepository.save(partner);
         
         log.info("관리자: 회원 정보 수정 완료 - id={}", id);
-        return UserAdminDetailResponse.from(user, partner);
+        String logoUrl = getLogoUrl(partner);
+        return UserAdminDetailResponse.from(user, partner, logoUrl);
+    }
+    
+    /**
+     * 관리자용: 회원 탈퇴 처리
+     */
+    @Transactional
+    public void deleteUser(Integer id) {
+        User user = userRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new IllegalArgumentException("회원을 찾을 수 없습니다."));
+        
+        // 관리자 계정은 탈퇴 불가
+        if (user.getRole() == User.Role.ADMIN) {
+            throw new IllegalArgumentException("관리자 계정은 탈퇴시킬 수 없습니다.");
+        }
+        
+        // 탈퇴 처리 (소프트 삭제)
+        user.delete();
+        userRepository.save(user);
+        
+        // 파트너 정보가 있으면 함께 삭제 처리
+        partnerRepository.findByUserIdAndDeletedAtIsNull(user.getId())
+                .ifPresent(partner -> {
+                    partner.delete();
+                    partnerRepository.save(partner);
+                    log.info("관리자: 파트너 정보도 함께 삭제 처리 - partnerId={}", partner.getId());
+                });
+        
+        log.info("관리자: 회원 탈퇴 처리 완료 - id={}, email={}", id, user.getEmail());
+    }
+
+    /**
+     * 파트너의 로고 이미지 URL 조회
+     */
+    private String getLogoUrl(Partner partner) {
+        if (partner == null || partner.getLogoImageId() == null) {
+            return null;
+        }
+        return imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
+                .map(image -> image.getUrl())
+                .orElse(null);
     }
 }
 
