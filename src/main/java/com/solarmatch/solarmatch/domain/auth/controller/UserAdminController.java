@@ -141,6 +141,7 @@ public class UserAdminController {
                       "**관리자 전용**\n" +
                       "- 파트너인 경우에만 수정 가능\n" +
                       "- 파트너 상태 (PENDING, APPROVED, REJECTED) 수정 가능\n" +
+                      "- 업체명 수정 가능\n" +
                       "- 업체 소개글 수정 가능"
     )
     public ResponseEntity<ApiResponse<UserAdminDetailResponse>> updateUser(

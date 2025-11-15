@@ -122,7 +122,7 @@ public class UserAdminService {
 
     /**
      * 관리자용: 회원 정보 수정
-     * - 파트너인 경우: 파트너 상태 및 업체 소개글 수정 가능
+     * - 파트너인 경우: 파트너 상태, 업체명, 업체 소개글 수정 가능
      */
     @Transactional
     public UserAdminDetailResponse updateUser(Integer id, UserAdminUpdateRequest request) {
@@ -163,6 +163,12 @@ public class UserAdminService {
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("유효하지 않은 파트너 상태입니다: " + request.getPartnerStatus());
             }
+        }
+        
+        // 업체명 업데이트
+        if (request.getCompanyName() != null && !request.getCompanyName().trim().isEmpty()) {
+            partner.setCompanyName(request.getCompanyName().trim());
+            log.info("관리자: 업체명 수정 - id={}, companyName={}", partner.getId(), request.getCompanyName());
         }
         
         // 업체 소개글 업데이트
