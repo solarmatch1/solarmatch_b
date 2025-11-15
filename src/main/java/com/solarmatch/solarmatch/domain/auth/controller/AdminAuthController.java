@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/admin/auth")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "관리자 인증", description = "관리자 로그인 및 토큰 관리 API")
+@Tag(name = "01. 관리자 - 인증", description = "관리자 로그인 및 토큰 관리 API")
 public class AdminAuthController {
 
     private final AuthService authService;

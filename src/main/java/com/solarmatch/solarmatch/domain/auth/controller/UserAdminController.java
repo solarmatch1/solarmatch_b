@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/admin/users")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "회원 관리", description = "회원 관리 API (관리자용)")
+@Tag(name = "02. 관리자 - 회원 관리", description = "회원 관리 API (관리자용)")
 public class UserAdminController {
 
     private final UserAdminService userAdminService;
