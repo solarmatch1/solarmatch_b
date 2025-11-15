@@ -55,6 +55,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PERMIT_ALL_PATTERNS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/image/*").permitAll()  // 이미지 URL 조회는 인증 불필요
+                        .requestMatchers(HttpMethod.GET, "/api/qna").permitAll()  // QnA 목록 조회는 인증 불필요
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
