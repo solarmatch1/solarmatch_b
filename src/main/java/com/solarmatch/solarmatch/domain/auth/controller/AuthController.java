@@ -192,14 +192,18 @@ public class AuthController {
                       "**응답 정보:**\n" +
                       "- 사용자 ID, 이메일, 이름, 전화번호\n" +
                       "- 가입 방법 (LOCAL/KAKAO)\n" +
-                      "- 역할 정보 (USER/ADMIN)\n" +
+                      "- 역할 정보 (USER/ADMIN/PARTNER)\n" +
+                      "  - USER: 일반 사용자\n" +
+                      "  - ADMIN: 관리자\n" +
+                      "  - PARTNER: 파트너 (파트너로 등록된 사용자)\n" +
                       "- 계정 활성화 여부\n" +
                       "- 가입일\n" +
                       "- 파트너 정보 (파트너인 경우에만 포함)\n\n" +
                       "**파트너 정보 포함 조건:**\n" +
                       "- 사용자가 파트너로 등록된 경우\n" +
                       "- 파트너 정보에는 업체명, 주소, 로고, 상태 등이 포함됩니다\n" +
-                      "- 파트너가 아닌 경우 partner 필드는 null입니다\n\n" +
+                      "- 파트너가 아닌 경우 partner 필드는 null이고 role은 USER입니다\n" +
+                      "- 파트너인 경우 role 필드는 PARTNER로 표시되고 partner 필드에 파트너 정보가 포함됩니다\n\n" +
                       "**헤더 형식:**\n" +
                       "```\n" +
                       "Authorization: Bearer {accessToken}\n" +

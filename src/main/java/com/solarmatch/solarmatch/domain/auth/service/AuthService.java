@@ -461,14 +461,20 @@ public class AuthService {
                 .map(this::toPartnerResponse)
                 .orElse(null);
         
-        // 4. 응답 생성
+        // 4. 역할 결정 (파트너인 경우 PARTNER로 설정)
+        String role = user.getRole().name();
+        if (partnerResponse != null && user.getRole() == User.Role.USER) {
+            role = User.Role.PARTNER.name();
+        }
+        
+        // 5. 응답 생성
         return UserInfoResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
                 .name(user.getName())
                 .phone(user.getPhone())
                 .provider(user.getProvider().name())
-                .role(user.getRole().name())
+                .role(role)
                 .isActive(user.getIsActive())
                 .createdAt(user.getCreatedAt())
                 .partner(partnerResponse)
