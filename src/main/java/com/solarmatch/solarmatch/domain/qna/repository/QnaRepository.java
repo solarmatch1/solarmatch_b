@@ -18,6 +18,11 @@ public interface QnaRepository extends JpaRepository<Qna, Integer> {
     List<Qna> findByIsActiveTrueOrderByCreatedAtDesc();
 
     /**
+     * 활성화되고 삭제되지 않은 QnA 목록 조회 (사용자용 - 페이지네이션)
+     */
+    Page<Qna> findByIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtDesc(Pageable pageable);
+
+    /**
      * 모든 QnA 목록 조회 (관리자용)
      */
     List<Qna> findAllByOrderByCreatedAtDesc();

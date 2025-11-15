@@ -28,15 +28,28 @@ public class QnaService {
     private final QnaRepository qnaRepository;
 
     /**
-     * 사용자용: 활성화된 QnA 목록 조회
+     * 사용자용: 활성화된 QnA 목록 조회 (페이지네이션)
      */
-    public List<QnaPublicResponse> getActiveQnaList() {
-        List<Qna> qnaList = qnaRepository.findByIsActiveTrueOrderByCreatedAtDesc();
-        log.info("활성화된 QnA 조회: {}개", qnaList.size());
+    public PageResponse<QnaPublicResponse> getActiveQnaList(int page, int pageSize) {
+        // 페이지는 1부터 시작하므로 0부터 시작하는 인덱스로 변환
+        Pageable pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
         
-        return qnaList.stream()
+        Page<Qna> qnaPage = qnaRepository.findByIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtDesc(pageable);
+        log.info("활성화된 QnA 조회 - 페이지: {}, 페이지 크기: {}, 전체: {}개", page, pageSize, qnaPage.getTotalElements());
+        
+        List<QnaPublicResponse> qnaList = qnaPage.getContent().stream()
                 .map(QnaPublicResponse::from)
                 .collect(Collectors.toList());
+        
+        return PageResponse.<QnaPublicResponse>builder()
+                .data(qnaList)
+                .total(qnaPage.getTotalElements())
+                .page(page)
+                .pageSize(pageSize)
+                .totalPages(qnaPage.getTotalPages())
+                .hasPrevious(qnaPage.hasPrevious())
+                .hasNext(qnaPage.hasNext())
+                .build();
     }
 
     /**
