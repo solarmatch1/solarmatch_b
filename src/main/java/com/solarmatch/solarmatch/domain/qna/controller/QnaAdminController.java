@@ -85,6 +85,40 @@ public class QnaAdminController {
     }
 
     /**
+     * QnA 상세 조회 (관리자용)
+     */
+    @GetMapping("/{id}")
+    @Operation(
+        summary = "QnA 상세 조회",
+        description = "특정 QnA의 상세 정보를 조회합니다.\n\n" +
+                      "**관리자 전용**\n" +
+                      "- 삭제된 QnA는 조회 불가"
+    )
+    public ResponseEntity<ApiResponse<QnaUpdateResponse>> getQnaById(
+            @Parameter(description = "QnA ID", example = "1")
+            @PathVariable Integer id) {
+        
+        log.info("관리자: QnA 상세 조회 요청: id={}", id);
+
+        try {
+            QnaUpdateResponse response = qnaService.getQnaById(id);
+            return ResponseEntity.ok(
+                ApiResponse.success("QnA 상세 정보를 조회했습니다.", response)
+            );
+
+        } catch (IllegalArgumentException e) {
+            log.error("QnA 상세 조회 실패: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+
+        } catch (Exception e) {
+            log.error("QnA 상세 조회 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("QnA 상세 조회 중 오류가 발생했습니다."));
+        }
+    }
+
+    /**
      * QnA 등록
      */
     @PostMapping

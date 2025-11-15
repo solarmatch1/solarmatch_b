@@ -46,7 +46,7 @@ public class QnaService {
         // 페이지는 1부터 시작하므로 0부터 시작하는 인덱스로 변환
         Pageable pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
         
-        Page<Qna> qnaPage = qnaRepository.findAllByOrderByCreatedAtDesc(pageable);
+        Page<Qna> qnaPage = qnaRepository.findAllByDeletedAtIsNullOrderByCreatedAtDesc(pageable);
         log.info("관리자: QnA 조회 - 페이지: {}, 페이지 크기: {}, 전체: {}개", page, pageSize, qnaPage.getTotalElements());
         
         List<QnaUpdateResponse> qnaList = qnaPage.getContent().stream()
@@ -81,6 +81,17 @@ public class QnaService {
         log.info("QnA 등록 완료: id={}", savedQna.getId());
 
         return QnaResponse.from(savedQna);
+    }
+
+    /**
+     * 관리자용: QnA 상세 조회
+     */
+    public QnaUpdateResponse getQnaById(Integer id) {
+        Qna qna = qnaRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new IllegalArgumentException("QnA를 찾을 수 없습니다."));
+        
+        log.info("관리자: QnA 상세 조회 - id={}", id);
+        return QnaUpdateResponse.from(qna);
     }
 
     /**
