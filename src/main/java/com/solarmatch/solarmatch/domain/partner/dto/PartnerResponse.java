@@ -41,7 +41,7 @@ public class PartnerResponse {
     @Schema(description = "활동경력 (년)", example = "5")
     private Integer experienceYears;
 
-    @Schema(description = "활동 가능 지역", example = "[\"서울\", \"경기\", \"인천\"]")
+    @Schema(description = "활동 가능 지역", example = "[\"서울/경기\", \"경남\", \"제주\"]")
     private List<String> serviceAreas;
 
     @Schema(description = "업체 소개글", example = "태양광 설치 전문 업체입니다.")

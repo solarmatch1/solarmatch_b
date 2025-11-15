@@ -44,7 +44,7 @@ public class PartnerRequest {
     @Min(value = 0, message = "활동경력은 0 이상이어야 합니다.")
     private Integer experienceYears;
 
-    @Schema(description = "활동 가능 지역 (최대 3개)", example = "[\"서울\", \"경기\", \"인천\"]", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "활동 가능 지역 (최대 3개)", example = "[\"서울/경기\", \"경남\", \"제주\"]", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "활동 가능 지역을 입력해주세요.")
     @Size(min = 1, max = 3, message = "활동 가능 지역은 1개 이상 3개 이하여야 합니다.")
     private List<@NotBlank(message = "지역명을 입력해주세요.") @Size(max = 50, message = "지역명은 50자 이내로 입력해주세요.") String> serviceAreas;
