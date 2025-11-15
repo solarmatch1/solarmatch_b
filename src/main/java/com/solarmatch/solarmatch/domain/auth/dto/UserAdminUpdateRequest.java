@@ -1,0 +1,21 @@
+package com.solarmatch.solarmatch.domain.auth.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+/**
+ * 관리자용 회원 정보 수정 요청 DTO
+ */
+@Data
+@Schema(description = "회원 정보 수정 요청 (관리자용)")
+public class UserAdminUpdateRequest {
+
+    @Schema(description = "파트너 신청 상태 (파트너인 경우만)", example = "APPROVED", allowableValues = {"PENDING", "APPROVED", "REJECTED"})
+    private String partnerStatus;
+
+    @Schema(description = "업체 소개글 (파트너인 경우만)", example = "태양광 설치 전문 업체입니다.")
+    @Size(max = 5000, message = "업체 소개글은 5000자 이내로 입력해주세요.")
+    private String companyIntroduction;
+}
+

@@ -1,0 +1,140 @@
+package com.solarmatch.solarmatch.domain.auth.dto;
+
+import com.solarmatch.solarmatch.domain.auth.entity.User;
+import com.solarmatch.solarmatch.domain.partner.entity.Partner;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+/**
+ * 관리자용 회원 상세 응답 DTO
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Schema(description = "회원 상세 응답 (관리자용)")
+public class UserAdminDetailResponse {
+
+    @Schema(description = "사용자 ID", example = "1")
+    private Integer id;
+
+    @Schema(description = "이름", example = "홍길동")
+    private String name;
+
+    @Schema(description = "이메일", example = "user@example.com")
+    private String email;
+
+    @Schema(description = "휴대전화 번호", example = "010-1234-5678")
+    private String phone;
+
+    @Schema(description = "가입 방법", example = "LOCAL", allowableValues = {"LOCAL", "KAKAO"})
+    private String provider;
+
+    @Schema(description = "사용자 역할", example = "USER", allowableValues = {"USER", "ADMIN"})
+    private String role;
+
+    @Schema(description = "계정 활성화 여부", example = "true")
+    private Boolean isActive;
+
+    @Schema(description = "가입일", example = "2024-01-15T09:30:00")
+    private LocalDateTime createdAt;
+
+    @Schema(description = "수정일", example = "2024-01-16T10:00:00")
+    private LocalDateTime updatedAt;
+
+    @Schema(description = "탈퇴일", example = "2024-01-20T15:00:00")
+    private LocalDateTime deletedAt;
+
+    @Schema(description = "파트너 정보 (파트너인 경우에만 포함)")
+    private PartnerInfo partnerInfo;
+
+    /**
+     * 파트너 정보 내부 클래스
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "파트너 정보")
+    public static class PartnerInfo {
+        @Schema(description = "사용자 ID", example = "1")
+        private Integer userId;
+
+        @Schema(description = "업체명", example = "태양광 전문 설치업체")
+        private String companyName;
+
+        @Schema(description = "업체 주소", example = "서울특별시 강남구 테헤란로 123")
+        private String address;
+
+        @Schema(description = "업체 전화번호", example = "02-1234-5678")
+        private String phone;
+
+        @Schema(description = "대표자 성명", example = "홍길동")
+        private String representativeName;
+
+        @Schema(description = "업체 이메일 주소", example = "company@example.com")
+        private String companyEmail;
+
+        @Schema(description = "활동경력 (년)", example = "5")
+        private Integer experienceYears;
+
+        @Schema(description = "활동 가능 지역", example = "[\"서울/경기\", \"경남\", \"제주\"]")
+        private java.util.List<String> serviceAreas;
+
+        @Schema(description = "업체 소개글", example = "태양광 설치 전문 업체입니다.")
+        private String companyIntroduction;
+
+        @Schema(description = "파트너 신청 상태", example = "APPROVED", allowableValues = {"PENDING", "APPROVED", "REJECTED"})
+        private String status;
+
+        @Schema(description = "신청일", example = "2024-01-15T09:30:00")
+        private LocalDateTime createdAt;
+
+        @Schema(description = "수정일", example = "2024-01-16T10:00:00")
+        private LocalDateTime updatedAt;
+    }
+
+    /**
+     * Entity to DTO
+     */
+    public static UserAdminDetailResponse from(User user, Partner partner) {
+        UserAdminDetailResponseBuilder builder = UserAdminDetailResponse.builder()
+                .id(user.getId())
+                .name(user.getName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
+                .provider(user.getProvider().name())
+                .role(user.getRole().name())
+                .isActive(user.getIsActive())
+                .createdAt(user.getCreatedAt())
+                .updatedAt(user.getUpdatedAt())
+                .deletedAt(user.getDeletedAt());
+
+        // 파트너 정보가 있으면 추가
+        if (partner != null) {
+            PartnerInfo partnerInfo = PartnerInfo.builder()
+                    .userId(partner.getUser().getId())
+                    .companyName(partner.getCompanyName())
+                    .address(partner.getAddress())
+                    .phone(partner.getPhone())
+                    .representativeName(partner.getRepresentativeName())
+                    .companyEmail(partner.getCompanyEmail())
+                    .experienceYears(partner.getExperienceYears())
+                    .serviceAreas(partner.getServiceAreas())
+                    .companyIntroduction(partner.getCompanyIntroduction())
+                    .status(partner.getStatus().name())
+                    .createdAt(partner.getCreatedAt())
+                    .updatedAt(partner.getUpdatedAt())
+                    .build();
+            builder.partnerInfo(partnerInfo);
+        }
+
+        return builder.build();
+    }
+}
+

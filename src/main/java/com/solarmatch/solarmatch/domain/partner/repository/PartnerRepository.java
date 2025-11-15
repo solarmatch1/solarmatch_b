@@ -1,0 +1,45 @@
+package com.solarmatch.solarmatch.domain.partner.repository;
+
+import com.solarmatch.solarmatch.domain.partner.entity.Partner;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface PartnerRepository extends JpaRepository<Partner, Integer> {
+
+    /**
+     * 삭제되지 않은 파트너 목록 조회 (관리자용 - 페이지네이션)
+     */
+    Page<Partner> findAllByDeletedAtIsNullOrderByCreatedAtDesc(Pageable pageable);
+
+    /**
+     * 상태별 파트너 목록 조회 (관리자용 - 페이지네이션)
+     */
+    Page<Partner> findAllByStatusAndDeletedAtIsNullOrderByCreatedAtDesc(Partner.Status status, Pageable pageable);
+
+    /**
+     * 사용자별 파트너 신청 조회
+     */
+    Optional<Partner> findByUserIdAndDeletedAtIsNull(Integer userId);
+
+    /**
+     * 사용자별 파트너 신청 목록 조회
+     */
+    List<Partner> findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(Integer userId);
+
+    /**
+     * 삭제되지 않은 파트너 상세 조회
+     */
+    Optional<Partner> findByIdAndDeletedAtIsNull(Integer id);
+
+    /**
+     * 승인된 파트너 목록 조회 (사용자용)
+     */
+    Page<Partner> findByStatusAndDeletedAtIsNullOrderByCreatedAtDesc(Partner.Status status, Pageable pageable);
+}
+
