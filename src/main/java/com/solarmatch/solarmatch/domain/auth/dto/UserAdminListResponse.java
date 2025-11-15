@@ -52,6 +52,9 @@ public class UserAdminListResponse {
         @Schema(description = "휴대전화 번호", example = "010-1234-5678")
         private String phone;
 
+        @Schema(description = "계정 활성화 여부", example = "true")
+        private Boolean isActive;
+
         @Schema(description = "가입일", example = "2024-01-15T09:30:00")
         private LocalDateTime createdAt;
     }
@@ -98,6 +101,9 @@ public class UserAdminListResponse {
         @Schema(description = "파트너 신청 상태", example = "APPROVED", allowableValues = {"PENDING", "APPROVED", "REJECTED"})
         private String status;
 
+        @Schema(description = "계정 활성화 여부", example = "true")
+        private Boolean isActive;
+
         @Schema(description = "신청일", example = "2024-01-15T09:30:00")
         private LocalDateTime createdAt;
     }
@@ -111,6 +117,7 @@ public class UserAdminListResponse {
                 .name(user.getName())
                 .email(user.getEmail())
                 .phone(user.getPhone())
+                .isActive(user.getIsActive())
                 .createdAt(user.getCreatedAt())
                 .build();
 
@@ -137,6 +144,7 @@ public class UserAdminListResponse {
                 .experienceYears(partner.getExperienceYears())
                 .serviceAreas(partner.getServiceAreas())
                 .status(partner.getStatus().name())
+                .isActive(partner.getUser().getIsActive())
                 .createdAt(partner.getCreatedAt())
                 .build();
 

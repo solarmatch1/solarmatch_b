@@ -46,8 +46,8 @@ public class UserAdminService {
         boolean hasNext;
         
         if ("PARTNER".equalsIgnoreCase(type)) {
-            // 파트너만 조회
-            Page<Partner> partnerPage = partnerRepository.findAllByDeletedAtIsNullOrderByCreatedAtDesc(pageable);
+            // 파트너만 조회 (삭제된 파트너 포함)
+            Page<Partner> partnerPage = partnerRepository.findAllByOrderByCreatedAtDesc(pageable);
             
             resultList = partnerPage.getContent().stream()
                     .map(partner -> {
@@ -64,8 +64,8 @@ public class UserAdminService {
             log.info("관리자: 파트너 목록 조회 - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
                     page, pageSize, total);
         } else {
-            // 일반 회원만 조회 (파트너가 없는 사용자)
-            Page<User> userPage = userRepository.findUsersWithoutPartners(pageable);
+            // 일반 회원만 조회 (파트너가 없는 사용자, 삭제된 회원 포함)
+            Page<User> userPage = userRepository.findUsersWithoutPartnersIncludingDeleted(pageable);
             
             resultList = userPage.getContent().stream()
                     .map(UserAdminListResponse::fromUser)

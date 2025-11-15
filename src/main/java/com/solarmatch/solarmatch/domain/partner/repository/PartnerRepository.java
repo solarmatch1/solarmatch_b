@@ -4,6 +4,7 @@ import com.solarmatch.solarmatch.domain.partner.entity.Partner;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -16,6 +17,14 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
      * 삭제되지 않은 파트너 목록 조회 (관리자용 - 페이지네이션)
      */
     Page<Partner> findAllByDeletedAtIsNullOrderByCreatedAtDesc(Pageable pageable);
+
+    /**
+     * 모든 파트너 목록 조회 (관리자용 - 페이지네이션, 삭제된 파트너 포함)
+     * User 정보를 함께 로드하여 N+1 문제 방지
+     */
+    @Query(value = "SELECT DISTINCT p FROM Partner p JOIN FETCH p.user ORDER BY p.createdAt DESC",
+           countQuery = "SELECT COUNT(DISTINCT p) FROM Partner p")
+    Page<Partner> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
     /**
      * 상태별 파트너 목록 조회 (관리자용 - 페이지네이션)
