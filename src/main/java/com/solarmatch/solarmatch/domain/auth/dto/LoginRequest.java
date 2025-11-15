@@ -14,7 +14,7 @@ public class LoginRequest {
             requiredMode = Schema.RequiredMode.REQUIRED)
     private String email;
 
-    @Schema(description = "비밀번호", example = "solarmatch",
+    @Schema(description = "비밀번호", example = "solarmatch12!",
             requiredMode = Schema.RequiredMode.REQUIRED)
     private String password;
 }

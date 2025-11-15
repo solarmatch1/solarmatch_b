@@ -32,7 +32,7 @@ public class AdminAuthController {
             description = "관리자 계정으로 로그인하여 토큰을 발급받습니다.\n\n" +
                           "**기본 관리자 계정:**\n" +
                           "- 관리자 ID: `admin@solarmatch.co.kr`\n" +
-                          "- 비밀번호: `solarmatch`\n"
+                          "- 비밀번호: `solarmatch12!`\n"
     )
     public ResponseEntity<ApiResponse<LoginResponse>> login(@RequestBody LoginRequest request) {
         try {
