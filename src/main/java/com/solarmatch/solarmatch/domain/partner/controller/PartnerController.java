@@ -40,7 +40,8 @@ public class PartnerController {
                       "- 업체 이메일 주소 (companyEmail)\n" +
                       "- 활동경력 (experienceYears)\n" +
                       "- 활동 가능 지역 (serviceAreas, 최대 3개)\n" +
-                      "- 로고 이미지 ID (logoImageId, 선택사항)\n\n" +
+                      "- 로고 이미지 ID (logoImageId, 선택사항)\n" +
+                      "- 업체 소개글 (companyIntroduction, 선택사항, 최대 5000자)\n\n" +
                       "**주의사항:**\n" +
                       "- 이미 대기 중인 신청이 있으면 재신청 불가 (PENDING 상태)\n" +
                       "- 이미 승인된 파트너는 재신청 불가 (APPROVED 상태)\n" +
@@ -54,7 +55,9 @@ public class PartnerController {
             @Parameter(hidden = true) @RequestHeader("Authorization") String authHeader,
             @Valid @RequestBody PartnerRequest request) {
         
-        log.info("파트너 신청 요청");
+        log.info("파트너 신청 요청: companyName={}, companyIntroduction={}", 
+                request.getCompanyName(), 
+                request.getCompanyIntroduction());
 
         try {
             // Bearer 토큰에서 실제 토큰 추출

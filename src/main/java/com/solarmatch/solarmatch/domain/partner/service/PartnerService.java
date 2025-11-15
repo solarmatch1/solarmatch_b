@@ -67,6 +67,15 @@ public class PartnerService {
             }
         }
 
+        // 업체 소개글 처리 (빈 문자열인 경우 null로 변환)
+        String companyIntroduction = request.getCompanyIntroduction();
+        if (companyIntroduction != null && companyIntroduction.trim().isEmpty()) {
+            companyIntroduction = null;
+        }
+        
+        log.debug("파트너 신청 데이터: companyIntroduction={}, length={}", 
+                companyIntroduction, companyIntroduction != null ? companyIntroduction.length() : 0);
+        
         // 파트너 신청 생성
         Partner partner = Partner.builder()
                 .user(user)
@@ -79,6 +88,7 @@ public class PartnerService {
                 .companyEmail(request.getCompanyEmail())
                 .experienceYears(request.getExperienceYears())
                 .serviceAreas(request.getServiceAreas())
+                .companyIntroduction(companyIntroduction)
                 .status(Partner.Status.PENDING)
                 .build();
 
@@ -90,9 +100,16 @@ public class PartnerService {
             imageRepository.save(logoImage);
         }
         
-        log.info("파트너 신청 완료: id={}, userId={}, companyName={}", savedPartner.getId(), userId, savedPartner.getCompanyName());
+        log.info("파트너 신청 완료: id={}, userId={}, companyName={}, companyIntroduction={}", 
+                savedPartner.getId(), userId, savedPartner.getCompanyName(), savedPartner.getCompanyIntroduction());
+        
+        // 저장된 파트너를 다시 조회하여 최신 데이터 확인
+        Partner refreshedPartner = partnerRepository.findByIdAndDeletedAtIsNull(savedPartner.getId())
+                .orElse(savedPartner);
+        
+        log.debug("조회된 파트너 companyIntroduction: {}", refreshedPartner.getCompanyIntroduction());
 
-        return toPartnerResponse(savedPartner);
+        return toPartnerResponse(refreshedPartner);
     }
 
     /**

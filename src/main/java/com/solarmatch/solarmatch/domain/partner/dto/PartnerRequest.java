@@ -56,5 +56,9 @@ public class PartnerRequest {
     @NotNull(message = "활동 가능 지역을 입력해주세요.")
     @Size(min = 1, max = 3, message = "활동 가능 지역은 1개 이상 3개 이하여야 합니다.")
     private List<@NotBlank(message = "지역명을 입력해주세요.") @Size(max = 50, message = "지역명은 50자 이내로 입력해주세요.") String> serviceAreas;
+
+    @Schema(description = "업체 소개글", example = "태양광 설치 전문 업체입니다. 10년 이상의 경험을 보유하고 있습니다.")
+    @Size(max = 5000, message = "업체 소개글은 5000자 이내로 입력해주세요.")
+    private String companyIntroduction;
 }
 
