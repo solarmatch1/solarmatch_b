@@ -35,11 +35,13 @@ public class UserAdminController {
                       "**관리자 전용**\n" +
                       "- 최신순 정렬\n" +
                       "- 페이지네이션 지원\n" +
-                      "- 타입별 필터링 가능\n\n" +
+                      "- 타입별 필터링 가능\n" +
+                      "- 탈퇴 회원만 보기 옵션 지원\n\n" +
                       "**파라미터:**\n" +
                       "- page: 페이지 번호 (기본값: 1)\n" +
                       "- pageSize: 페이지 크기 (기본값: 10)\n" +
-                      "- type: 필터 타입 (USER: 일반 회원, PARTNER: 파트너) - 필수"
+                      "- type: 필터 타입 (USER: 일반 회원, PARTNER: 파트너) - 필수\n" +
+                      "- showDeletedOnly: 탈퇴 회원만 보기 (기본값: false)"
     )
     public ResponseEntity<ApiResponse<PageResponse<UserAdminListResponse>>> getUserList(
             @Parameter(description = "페이지 번호 (1부터 시작)", schema = @Schema(type = "integer"))
@@ -47,9 +49,12 @@ public class UserAdminController {
             @Parameter(description = "페이지당 게시글 수", schema = @Schema(type = "integer"))
             @RequestParam(defaultValue = "10") Integer pageSize,
             @Parameter(description = "필터 타입", schema = @Schema(type = "string", allowableValues = {"USER", "PARTNER"}))
-            @RequestParam String type) {
+            @RequestParam String type,
+            @Parameter(description = "탈퇴 회원만 보기", schema = @Schema(type = "boolean"))
+            @RequestParam(required = false) Boolean showDeletedOnly) {
         
-        log.info("관리자: 회원 목록 조회 요청 - page: {}, pageSize: {}, type: {}", page, pageSize, type);
+        log.info("관리자: 회원 목록 조회 요청 - page: {}, pageSize: {}, type: {}, showDeletedOnly: {}", 
+                page, pageSize, type, showDeletedOnly);
 
         try {
             // 기본값 설정 (null인 경우)
@@ -84,7 +89,7 @@ public class UserAdminController {
                         .body(ApiResponse.error("페이지 크기는 1 이상 100 이하여야 합니다."));
             }
 
-            PageResponse<UserAdminListResponse> result = userAdminService.getUserList(page, pageSize, type);
+            PageResponse<UserAdminListResponse> result = userAdminService.getUserList(page, pageSize, type, showDeletedOnly);
             return ResponseEntity.ok(
                 ApiResponse.success("회원 목록을 조회했습니다.", result)
             );

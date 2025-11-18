@@ -35,9 +35,16 @@ public class UserAdminService {
      * @param page 페이지 번호 (1부터 시작)
      * @param pageSize 페이지 크기
      * @param type 필터 타입 (USER: 일반 회원, PARTNER: 파트너)
+     * @param showDeletedOnly 탈퇴 회원만 보기 여부 (true: 탈퇴 회원만, false: 전체)
      */
-    public PageResponse<UserAdminListResponse> getUserList(int page, int pageSize, String type) {
+    public PageResponse<UserAdminListResponse> getUserList(int page, int pageSize, String type, Boolean showDeletedOnly) {
         Pageable pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        
+        // showDeletedOnly가 null이면 false로 처리
+        boolean isDeletedOnly = Boolean.TRUE.equals(showDeletedOnly);
+        
+        log.info("관리자: 회원 목록 조회 시작 - page: {}, pageSize: {}, type: {}, showDeletedOnly: {}, isDeletedOnly: {}", 
+                page, pageSize, type, showDeletedOnly, isDeletedOnly);
         
         List<UserAdminListResponse> resultList;
         long total;
@@ -46,8 +53,19 @@ public class UserAdminService {
         boolean hasNext;
         
         if ("PARTNER".equalsIgnoreCase(type)) {
-            // 파트너만 조회 (삭제된 파트너 포함)
-            Page<Partner> partnerPage = partnerRepository.findAllByOrderByCreatedAtDesc(pageable);
+            Page<Partner> partnerPage;
+            
+            if (isDeletedOnly) {
+                // 탈퇴한 파트너만 조회 (User의 deletedAt가 NOT NULL인 경우)
+                partnerPage = partnerRepository.findAllByDeletedAtIsNotNullOrderByCreatedAtDesc(pageable);
+                log.info("관리자: 탈퇴한 파트너 목록 조회 - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
+                        page, pageSize, partnerPage.getTotalElements());
+            } else {
+                // 파트너만 조회 (삭제된 파트너 포함)
+                partnerPage = partnerRepository.findAllByOrderByCreatedAtDesc(pageable);
+                log.info("관리자: 파트너 목록 조회 (전체) - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
+                        page, pageSize, partnerPage.getTotalElements());
+            }
             
             resultList = partnerPage.getContent().stream()
                     .map(partner -> {
@@ -60,12 +78,20 @@ public class UserAdminService {
             totalPages = partnerPage.getTotalPages();
             hasPrevious = partnerPage.hasPrevious();
             hasNext = partnerPage.hasNext();
-            
-            log.info("관리자: 파트너 목록 조회 - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
-                    page, pageSize, total);
         } else {
-            // 일반 회원만 조회 (파트너가 없는 사용자, 삭제된 회원 포함)
-            Page<User> userPage = userRepository.findUsersWithoutPartnersIncludingDeleted(pageable);
+            Page<User> userPage;
+            
+            if (isDeletedOnly) {
+                // 탈퇴한 일반 회원만 조회
+                userPage = userRepository.findDeletedUsersWithoutPartners(pageable);
+                log.info("관리자: 탈퇴한 일반 회원 목록 조회 - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
+                        page, pageSize, userPage.getTotalElements());
+            } else {
+                // 일반 회원만 조회 (파트너가 없는 사용자, 삭제된 회원 포함)
+                userPage = userRepository.findUsersWithoutPartnersIncludingDeleted(pageable);
+                log.info("관리자: 일반 회원 목록 조회 (전체) - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
+                        page, pageSize, userPage.getTotalElements());
+            }
             
             resultList = userPage.getContent().stream()
                     .map(UserAdminListResponse::fromUser)
@@ -75,9 +101,6 @@ public class UserAdminService {
             totalPages = userPage.getTotalPages();
             hasPrevious = userPage.hasPrevious();
             hasNext = userPage.hasNext();
-            
-            log.info("관리자: 일반 회원 목록 조회 - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
-                    page, pageSize, total);
         }
         
         return PageResponse.<UserAdminListResponse>builder()
@@ -93,15 +116,19 @@ public class UserAdminService {
 
     /**
      * 관리자용: 회원 상세 조회
+     * 탈퇴한 회원도 조회 가능 (관리자용이므로)
      */
     public UserAdminDetailResponse getUserDetail(Integer id) {
         try {
-            User user = userRepository.findByIdAndDeletedAtIsNull(id)
+            // 관리자용이므로 탈퇴한 회원도 조회 가능
+            User user = userRepository.findById(id)
                     .orElseThrow(() -> new IllegalArgumentException("회원을 찾을 수 없습니다."));
             
-            log.info("관리자: 회원 조회 완료 - id={}, role={}, provider={}", id, user.getRole(), user.getProvider());
+            log.info("관리자: 회원 조회 완료 - id={}, role={}, provider={}, isActive={}, deletedAt={}", 
+                    id, user.getRole(), user.getProvider(), user.getIsActive(), user.getDeletedAt());
             
-            // 파트너 정보 조회 (있는 경우)
+            // 파트너 정보 조회 (있는 경우, 삭제되지 않은 파트너만)
+            // 관리자용이지만 현재 활성화된 파트너 정보만 조회
             Partner partner = partnerRepository.findByUserIdAndDeletedAtIsNull(user.getId()).orElse(null);
             
             if (partner != null) {

@@ -42,6 +42,11 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
     List<Partner> findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(Integer userId);
 
     /**
+     * 사용자별 파트너 조회 (삭제된 파트너 포함, 관리자용)
+     */
+    List<Partner> findByUserId(Integer userId);
+
+    /**
      * 삭제되지 않은 파트너 상세 조회
      */
     Optional<Partner> findByIdAndDeletedAtIsNull(Integer id);
@@ -50,5 +55,14 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
      * 승인된 파트너 목록 조회 (사용자용)
      */
     Page<Partner> findByStatusAndDeletedAtIsNullOrderByCreatedAtDesc(Partner.Status status, Pageable pageable);
+
+    /**
+     * 탈퇴한 파트너만 조회 (관리자용 - 페이지네이션)
+     * User 정보를 함께 로드하여 N+1 문제 방지
+     * User의 isActive = false인 파트너만 조회 (실제 탈퇴 회원)
+     */
+    @Query(value = "SELECT DISTINCT p FROM Partner p JOIN FETCH p.user WHERE p.user.isActive = false ORDER BY p.createdAt DESC",
+           countQuery = "SELECT COUNT(DISTINCT p) FROM Partner p WHERE p.user.isActive = false")
+    Page<Partner> findAllByDeletedAtIsNotNullOrderByCreatedAtDesc(Pageable pageable);
 }
 
