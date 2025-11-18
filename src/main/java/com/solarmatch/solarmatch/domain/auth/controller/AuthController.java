@@ -30,13 +30,20 @@ public class AuthController {
     @PostMapping("/signup")
     @Operation(
         summary = "회원가입", 
-        description = "로컬 계정으로 회원가입합니다.\n\n" +
-                      "**회원가입 전 필수 조건:**\n" +
-                      "- 이메일 인증 완료 (`/api/email/verify-code`)\n" +
-                      "- 전화번호 인증 완료 (`/api/sms/verify-code`)\n\n" +
+        description = "로컬 계정 또는 카카오 계정으로 회원가입합니다.\n\n" +
+                      "**가입 방법 (provider):**\n" +
+                      "- `LOCAL`: 로컬 회원가입 (기본값)\n" +
+                      "- `KAKAO`: 카카오 회원가입\n\n" +
+                      "**로컬 회원가입 (provider=LOCAL):**\n" +
+                      "- 비밀번호 필수 (8~16자, 영문, 숫자, 특수문자 포함)\n" +
+                      "- 이메일 인증 완료 필수 (`/api/email/verify-code`)\n" +
+                      "- 전화번호 인증 완료 필수 (`/api/sms/verify-code`)\n\n" +
+                      "**카카오 회원가입 (provider=KAKAO):**\n" +
+                      "- socialId 필수 (카카오 사용자 ID)\n" +
+                      "- 비밀번호 불필요\n" +
+                      "- 이메일/전화번호는 카카오 인증을 통해 자동 인증됨\n\n" +
                       "**입력 형식:**\n" +
                       "- 이메일: 유효한 이메일 형식\n" +
-                      "- 비밀번호: 8~16자, 영문, 숫자, 특수문자 포함\n" +
                       "- 이름: 실명\n" +
                       "- 전화번호: 010XXXXXXXX 형식"
     )
@@ -396,6 +403,60 @@ public class AuthController {
             log.error("회원 탈퇴 중 오류 발생: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("회원 탈퇴 처리 중 오류가 발생했습니다."));
+        }
+    }
+    
+    /**
+     * 카카오 로그인/회원가입
+     * - 기존 사용자: 로그인 처리 (LoginResponse 반환)
+     * - 신규 사용자: 회원가입 정보 반환 (KakaoSignupInfoResponse 반환)
+     */
+    @PostMapping("/kakao/auth")
+    @Operation(
+        summary = "카카오 로그인/회원가입",
+        description = "카카오 OAuth 인증 코드로 로그인 또는 회원가입 정보를 받습니다.\n\n" +
+                      "**프로세스:**\n" +
+                      "1. 프론트엔드에서 카카오 로그인 버튼 클릭\n" +
+                      "2. 카카오 인증 페이지로 리다이렉트\n" +
+                      "3. 사용자 동의 후 인증 코드 발급\n" +
+                      "4. 인증 코드를 이 API로 전송\n\n" +
+                      "**응답:**\n" +
+                      "- 기존 사용자: LoginResponse (accessToken, refreshToken 포함)\n" +
+                      "- 신규 사용자: KakaoSignupInfoResponse (email, phone, name, emailVerified, phoneVerified)\n\n" +
+                      "**카카오 로그인 URL:**\n" +
+                      "개발: `https://kauth.kakao.com/oauth/authorize?client_id={REST_API_KEY}&redirect_uri=http://localhost:3000/auth/kakao/callback&response_type=code`\n" +
+                      "프로덕션: `https://kauth.kakao.com/oauth/authorize?client_id={REST_API_KEY}&redirect_uri=https://www.solarmatch.co.kr/auth/kakao/callback&response_type=code`"
+    )
+    public ResponseEntity<ApiResponse<?>> kakaoAuth(
+            @RequestBody KakaoLoginRequest request) {
+        
+        log.info("카카오 로그인/회원가입 요청");
+        
+        try {
+            Object response = authService.kakaoAuth(request.getCode());
+            
+            // LoginResponse인 경우 (기존 사용자)
+            if (response instanceof LoginResponse) {
+                return ResponseEntity.ok(ApiResponse.success("카카오 로그인에 성공했습니다.", response));
+            }
+            
+            // KakaoSignupInfoResponse인 경우 (신규 사용자)
+            if (response instanceof KakaoSignupInfoResponse) {
+                return ResponseEntity.ok(ApiResponse.success("카카오 회원가입 정보를 받았습니다.", response));
+            }
+            
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("예상치 못한 응답입니다."));
+            
+        } catch (IllegalArgumentException e) {
+            log.error("카카오 로그인/회원가입 실패 (검증 오류): {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+            
+        } catch (Exception e) {
+            log.error("카카오 로그인/회원가입 실패: {}", e.getMessage(), e);
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("카카오 로그인/회원가입에 실패했습니다: " + e.getMessage()));
         }
     }
 }

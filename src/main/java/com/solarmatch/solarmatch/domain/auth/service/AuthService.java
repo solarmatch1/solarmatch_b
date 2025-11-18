@@ -7,8 +7,10 @@ import com.solarmatch.solarmatch.domain.auth.entity.User;
 import com.solarmatch.solarmatch.domain.auth.repository.PasswordResetTokenRepository;
 import com.solarmatch.solarmatch.domain.auth.repository.RefreshTokenRepository;
 import com.solarmatch.solarmatch.domain.auth.repository.UserRepository;
+import com.solarmatch.solarmatch.domain.email.entity.EmailVerification;
 import com.solarmatch.solarmatch.domain.email.repository.EmailVerificationRepository;
 import com.solarmatch.solarmatch.domain.email.service.EmailService;
+import com.solarmatch.solarmatch.domain.sms.entity.SmsVerification;
 import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
 import com.solarmatch.solarmatch.domain.partner.dto.PartnerResponse;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -42,37 +45,66 @@ public class AuthService {
     private final EmailService emailService;
     private final PartnerRepository partnerRepository;
     private final ImageRepository imageRepository;
+    private final KakaoOAuthService kakaoOAuthService;
 
     @Value("${app.frontend.reset-password-url:https://www.solarmatch.co.kr/reset-password}")
     private String resetPasswordBaseUrl;
     
     /**
      * 회원가입
+     * - LOCAL: 로컬 회원가입 (비밀번호 필수)
+     * - KAKAO: 카카오 회원가입 (socialId 필수, 비밀번호 불필요)
      */
     @Transactional
     public SignupResponse signup(SignupRequest request) {
         
-        // 1. 비밀번호 검증
-        validatePassword(request.getPassword());
+        // 1. provider 파싱 및 검증
+        User.Provider provider;
+        try {
+            String providerStr = request.getProvider() != null ? request.getProvider().toUpperCase() : "LOCAL";
+            provider = User.Provider.valueOf(providerStr);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("잘못된 가입 방법입니다. (LOCAL 또는 KAKAO만 가능)");
+        }
         
-        // 2. 이메일 중복 확인
+        // 2. provider별 필수 필드 검증
+        if (provider == User.Provider.KAKAO) {
+            // 카카오 회원가입: socialId 필수, password 불필요
+            if (request.getSocialId() == null || request.getSocialId().isEmpty()) {
+                throw new IllegalArgumentException("카카오 회원가입 시 socialId는 필수입니다.");
+            }
+            // 카카오 ID 중복 확인
+            if (userRepository.findBySocialIdAndProvider(request.getSocialId(), User.Provider.KAKAO).isPresent()) {
+                throw new IllegalArgumentException("이미 가입된 카카오 계정입니다.");
+            }
+        } else {
+            // 로컬 회원가입: password 필수
+            if (request.getPassword() == null || request.getPassword().isEmpty()) {
+                throw new IllegalArgumentException("비밀번호를 입력해주세요.");
+            }
+            // 비밀번호 검증
+            validatePassword(request.getPassword());
+        }
+        
+        // 3. 이메일 중복 확인
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
         }
         
-        // 3. 이메일 인증 여부 확인
+        // 4. 이메일 인증 여부 확인
         // 최신 인증 레코드 조회 (이력이 여러 개일 수 있으므로 최신 것만)
         var emailVerification = emailVerificationRepository.findTopByEmailOrderByCreatedAtDesc(request.getEmail());
         if (emailVerification.isEmpty() || !emailVerification.get().getIsVerified()) {
             throw new IllegalArgumentException("이메일 인증이 완료되지 않았습니다.");
         }
         
-        // 인증 유효 기간 확인 (10분)
-        if (emailVerification.get().getCreatedAt().plusMinutes(10).isBefore(LocalDateTime.now())) {
+        // 인증 유효 기간 확인 (카카오는 30분, 로컬은 10분)
+        int validMinutes = provider == User.Provider.KAKAO ? 30 : 10;
+        if (emailVerification.get().getCreatedAt().plusMinutes(validMinutes).isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("이메일 인증이 만료되었습니다. 다시 인증해주세요.");
         }
         
-        // 4. 전화번호 인증 여부 확인
+        // 5. 전화번호 인증 여부 확인
         String phoneNumber = request.getPhone();
         
         // 최신 인증 레코드 조회 (이력이 여러 개일 수 있으므로 최신 것만)
@@ -81,30 +113,40 @@ public class AuthService {
             throw new IllegalArgumentException("전화번호 인증이 완료되지 않았습니다.");
         }
         
-        // 인증 유효 기간 확인 (10분)
-        if (phoneVerification.get().getCreatedAt().plusMinutes(10).isBefore(LocalDateTime.now())) {
+        // 인증 유효 기간 확인 (카카오는 30분, 로컬은 10분)
+        if (phoneVerification.get().getCreatedAt().plusMinutes(validMinutes).isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("전화번호 인증이 만료되었습니다. 다시 인증해주세요.");
         }
         
-        // 5. 비밀번호 암호화
-        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        // 6. 비밀번호 처리 (로컬 회원가입만)
+        String encodedPassword = null;
+        if (provider == User.Provider.LOCAL) {
+            encodedPassword = passwordEncoder.encode(request.getPassword());
+        }
         
-        // 6. 사용자 생성 (전화번호는 원본 형식 그대로 저장)
-        User user = User.builder()
+        // 7. 사용자 생성
+        User.UserBuilder userBuilder = User.builder()
                 .email(request.getEmail())
-                .password(encodedPassword)
+                .password(encodedPassword)  // 카카오는 null
                 .name(request.getName())
                 .phone(phoneNumber)
-                .provider(User.Provider.LOCAL)
+                .provider(provider)  // 요청받은 provider로 설정
                 .role(User.Role.USER)
-                .isActive(true)
-                .build();
+                .isActive(true);
         
+        // 카카오 회원가입인 경우 socialId 설정
+        if (provider == User.Provider.KAKAO) {
+            userBuilder.socialId(request.getSocialId());
+        }
+        
+        User user = userBuilder.build();
         User savedUser = userRepository.save(user);
         
-        log.info("회원가입 완료: email={}, name={}", savedUser.getEmail(), savedUser.getName());
+        log.info("회원가입 완료: userId={}, email={}, name={}, provider={}, socialId={}", 
+                savedUser.getId(), savedUser.getEmail(), savedUser.getName(), 
+                savedUser.getProvider(), savedUser.getSocialId());
         
-        // 7. 응답 생성
+        // 8. 응답 생성
         return SignupResponse.builder()
                 .id(savedUser.getId())
                 .email(savedUser.getEmail())
@@ -540,6 +582,112 @@ public class AuthService {
         passwordResetTokenRepository.deleteByUserId(userId);
         
         log.info("회원 탈퇴 완료: userId={}, email={}", userId, user.getEmail());
+    }
+    
+    /**
+     * 카카오 로그인/회원가입 처리
+     * - 기존 사용자: 로그인 처리
+     * - 신규 사용자: 회원가입 정보 반환 (회원가입 폼에 자동 채우기)
+     */
+    @Transactional
+    public Object kakaoAuth(String code) {
+        // 1. 카카오 인증 코드로 액세스 토큰 발급
+        String kakaoAccessToken = kakaoOAuthService.getAccessToken(code);
+        
+        // 2. 카카오 사용자 정보 조회
+        KakaoUserInfoResponse kakaoUserInfo = kakaoOAuthService.getUserInfo(kakaoAccessToken);
+        
+        // 3. 카카오 ID로 사용자 조회
+        String socialId = String.valueOf(kakaoUserInfo.getId());
+        String email = kakaoUserInfo.getKakaoAccount() != null ? kakaoUserInfo.getKakaoAccount().getEmail() : null;
+        String name = kakaoUserInfo.getKakaoAccount() != null && kakaoUserInfo.getKakaoAccount().getProfile() != null
+                ? kakaoUserInfo.getKakaoAccount().getProfile().getNickname() : null;
+        String phone = kakaoUserInfo.getKakaoAccount() != null ? kakaoUserInfo.getKakaoAccount().getPhoneNumber() : null;
+        
+        Optional<User> existingUser = userRepository.findBySocialIdAndProvider(socialId, User.Provider.KAKAO);
+        
+        // 4. 기존 사용자면 로그인 처리
+        if (existingUser.isPresent()) {
+            User user = existingUser.get();
+            
+            // 계정 활성화 확인
+            if (!user.getIsActive()) {
+                throw new IllegalArgumentException("비활성화된 계정입니다.");
+            }
+            
+            // JWT 토큰 생성
+            String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name());
+            String refreshToken = jwtUtil.generateRefreshToken(user.getId(), user.getEmail(), user.getRole().name());
+            
+            // 리프레시 토큰 저장
+            refreshTokenRepository.findByUserId(user.getId())
+                .ifPresentOrElse(
+                    existing -> {
+                        existing.setToken(refreshToken);
+                        existing.setExpiresAt(LocalDateTime.now().plusDays(7));
+                        refreshTokenRepository.save(existing);
+                    },
+                    () -> {
+                        RefreshToken newToken = RefreshToken.builder()
+                            .userId(user.getId())
+                            .token(refreshToken)
+                            .expiresAt(LocalDateTime.now().plusDays(7))
+                            .build();
+                        refreshTokenRepository.save(newToken);
+                    }
+                );
+            
+            log.info("카카오 로그인 성공: userId={}, email={}", user.getId(), user.getEmail());
+            
+            return LoginResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .role(user.getRole().name())
+                .build();
+        }
+        
+        // 5. 신규 사용자면 회원가입 정보 반환
+        // 이메일과 전화번호 인증 처리 (카카오에서 가져온 정보이므로 인증된 것으로 처리)
+        LocalDateTime now = LocalDateTime.now();
+        
+        if (email != null && !email.isEmpty()) {
+            // 이메일 인증 레코드 생성 (인증 완료 상태)
+            // 주의: expiresAt을 충분히 길게 설정 (회원가입 API는 createdAt + 10분을 체크)
+            EmailVerification emailVerification = EmailVerification.builder()
+                .email(email)
+                .code("KAKAO_VERIFIED")  // 카카오 인증 표시
+                .isVerified(true)
+                .createdAt(now)
+                .expiresAt(now.plusMinutes(30))  // 30분 후 만료 (충분한 시간 확보)
+                .build();
+            emailVerificationRepository.save(emailVerification);
+            log.info("카카오 이메일 인증 레코드 생성: email={}, isVerified=true", email);
+        }
+        
+        if (phone != null && !phone.isEmpty()) {
+            // 전화번호 인증 레코드 생성 (인증 완료 상태)
+            // 주의: expiresAt을 충분히 길게 설정 (회원가입 API는 createdAt + 10분을 체크)
+            SmsVerification smsVerification = SmsVerification.builder()
+                .phoneNumber(phone)
+                .code("KAKAO_VERIFIED")  // 카카오 인증 표시
+                .isVerified(true)
+                .createdAt(now)
+                .expiresAt(now.plusMinutes(30))  // 30분 후 만료 (충분한 시간 확보)
+                .build();
+            smsVerificationRepository.save(smsVerification);
+            log.info("카카오 전화번호 인증 레코드 생성: phone={}, isVerified=true", phone);
+        }
+        
+        log.info("카카오 회원가입 정보 반환: socialId={}, email={}, name={}, phone={}", socialId, email, name, phone);
+        
+        return KakaoSignupInfoResponse.builder()
+            .socialId(socialId)  // 회원가입 시 필수
+            .email(email)
+            .phone(phone)
+            .name(name != null ? name : "카카오사용자")
+            .emailVerified(email != null && !email.isEmpty())
+            .phoneVerified(phone != null && !phone.isEmpty())
+            .build();
     }
     
     /**
