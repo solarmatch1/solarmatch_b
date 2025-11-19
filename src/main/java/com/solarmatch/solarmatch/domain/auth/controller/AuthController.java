@@ -205,6 +205,11 @@ public class AuthController {
                       "  - PARTNER: 파트너 (파트너로 등록된 사용자)\n" +
                       "- 계정 활성화 여부\n" +
                       "- 가입일\n" +
+                      "- 파트너 지원 상태 (partnerStatus)\n" +
+                      "  - null: 파트너 지원을 한 적이 없음\n" +
+                      "  - PENDING: 파트너 지원 대기 중\n" +
+                      "  - APPROVED: 파트너 승인됨\n" +
+                      "  - REJECTED: 파트너 지원 반려됨\n" +
                       "- 파트너 정보 (파트너인 경우에만 포함)\n\n" +
                       "**파트너 정보 포함 조건:**\n" +
                       "- 사용자가 파트너로 등록된 경우\n" +

@@ -53,6 +53,11 @@ public class UserInfoResponse {
             requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createdAt;
 
+    @Schema(description = "파트너 지원 상태", example = "PENDING",
+            allowableValues = {"PENDING", "APPROVED", "REJECTED"},
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+    private String partnerStatus;
+
     @Schema(description = "파트너 정보 (파트너인 경우에만 포함)", example = "null")
     private PartnerResponse partner;
 }

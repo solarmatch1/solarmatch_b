@@ -499,17 +499,34 @@ public class AuthService {
         }
         
         // 3. 파트너 정보 조회 (있는 경우)
-        PartnerResponse partnerResponse = partnerRepository.findByUserIdAndDeletedAtIsNull(userId)
+        Optional<Partner> partnerOptional = partnerRepository.findByUserIdAndDeletedAtIsNull(userId);
+        PartnerResponse partnerResponse = partnerOptional
                 .map(this::toPartnerResponse)
                 .orElse(null);
         
-        // 4. 역할 결정 (파트너인 경우 PARTNER로 설정)
+        // 4. 파트너 지원 상태 설정
+        String partnerStatus = partnerOptional
+                .map(partner -> partner.getStatus().name())
+                .orElse(null);
+        
+        // 5. 역할 결정 (파트너가 승인된 경우에만 PARTNER로 설정)
         String role = user.getRole().name();
-        if (partnerResponse != null && user.getRole() == User.Role.USER) {
-            role = User.Role.PARTNER.name();
+        
+        // ADMIN 역할은 항상 유지
+        if (user.getRole() == User.Role.ADMIN) {
+            role = User.Role.ADMIN.name();
+        } else if (partnerOptional.isPresent()) {
+            Partner partner = partnerOptional.get();
+            // 파트너가 승인된 경우에만 PARTNER 역할로 설정
+            if (partner.getStatus() == Partner.Status.APPROVED) {
+                role = User.Role.PARTNER.name();
+            } else {
+                // PENDING이나 REJECTED인 경우 USER 역할 유지
+                role = User.Role.USER.name();
+            }
         }
         
-        // 5. 응답 생성
+        // 6. 응답 생성
         return UserInfoResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
@@ -519,6 +536,7 @@ public class AuthService {
                 .role(role)
                 .isActive(user.getIsActive())
                 .createdAt(user.getCreatedAt())
+                .partnerStatus(partnerStatus)
                 .partner(partnerResponse)
                 .build();
     }
