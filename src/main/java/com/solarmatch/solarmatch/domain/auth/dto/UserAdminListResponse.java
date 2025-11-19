@@ -22,7 +22,7 @@ import java.util.List;
 @Schema(description = "회원 목록 응답 (관리자용)")
 public class UserAdminListResponse {
 
-    @Schema(description = "구분", example = "일반", allowableValues = {"일반", "파트너"})
+    @Schema(description = "구분", example = "USER", allowableValues = {"USER", "PARTNER"})
     private String category;
 
     @Schema(description = "일반 회원 정보 (일반 회원인 경우만 포함)")
@@ -122,7 +122,7 @@ public class UserAdminListResponse {
                 .build();
 
         return UserAdminListResponse.builder()
-                .category("일반")
+                .category("USER")
                 .userInfo(userInfo)
                 .partnerInfo(null)
                 .build();
@@ -149,7 +149,7 @@ public class UserAdminListResponse {
                 .build();
 
         return UserAdminListResponse.builder()
-                .category("파트너")
+                .category("PARTNER")
                 .userInfo(null)
                 .partnerInfo(partnerInfo)
                 .build();
