@@ -40,7 +40,8 @@ public class ExcelUtil {
             if ("PARTNER".equalsIgnoreCase(type)) {
                 // 파트너 헤더
                 createHeaderCell(headerRow, colNum++, "구분", headerStyle);
-                createHeaderCell(headerRow, colNum++, "사용자 ID", headerStyle);
+                createHeaderCell(headerRow, colNum++, "UID", headerStyle);
+                createHeaderCell(headerRow, colNum++, "가입 방식", headerStyle);
                 createHeaderCell(headerRow, colNum++, "업체명", headerStyle);
                 createHeaderCell(headerRow, colNum++, "대표자 성명", headerStyle);
                 createHeaderCell(headerRow, colNum++, "업체 이메일", headerStyle);
@@ -51,7 +52,9 @@ public class ExcelUtil {
                 createHeaderCell(headerRow, colNum++, "활동 가능 지역", headerStyle);
                 createHeaderCell(headerRow, colNum++, "파트너 상태", headerStyle);
                 createHeaderCell(headerRow, colNum++, "계정 활성화 여부", headerStyle);
+                createHeaderCell(headerRow, colNum++, "가입일", headerStyle);
                 createHeaderCell(headerRow, colNum++, "신청일", headerStyle);
+                createHeaderCell(headerRow, colNum++, "탈퇴일", headerStyle);
 
                 // 데이터 행 생성
                 int rowNum = 1;
@@ -62,6 +65,7 @@ public class ExcelUtil {
 
                         createDataCell(row, colNum++, user.getCategory(), dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getUserId() != null ? user.getPartnerInfo().getUserId().toString() : "", dataStyle);
+                        createDataCell(row, colNum++, user.getPartnerInfo().getProvider() != null ? user.getPartnerInfo().getProvider() : "LOCAL", dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getCompanyName() != null ? user.getPartnerInfo().getCompanyName() : "", dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getRepresentativeName() != null ? user.getPartnerInfo().getRepresentativeName() : "", dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getCompanyEmail() != null ? user.getPartnerInfo().getCompanyEmail() : "", dataStyle);
@@ -70,20 +74,25 @@ public class ExcelUtil {
                         createDataCell(row, colNum++, user.getPartnerInfo().getDetailAddress() != null ? user.getPartnerInfo().getDetailAddress() : "", dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getExperienceYears() != null ? user.getPartnerInfo().getExperienceYears().toString() : "", dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getServiceAreas() != null ? String.join(", ", user.getPartnerInfo().getServiceAreas()) : "", dataStyle);
-                        createDataCell(row, colNum++, user.getPartnerInfo().getStatus() != null ? user.getPartnerInfo().getStatus() : "", dataStyle);
+                        createDataCell(row, colNum++, convertPartnerStatusToKorean(user.getPartnerInfo().getStatus()), dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getIsActive() != null ? (user.getPartnerInfo().getIsActive() ? "활성" : "비활성") : "", dataStyle);
+                        createDataCell(row, colNum++, user.getPartnerInfo().getUserCreatedAt() != null ? user.getPartnerInfo().getUserCreatedAt().format(DATE_FORMATTER) : "", dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getCreatedAt() != null ? user.getPartnerInfo().getCreatedAt().format(DATE_FORMATTER) : "", dataStyle);
+                        createDataCell(row, colNum++, user.getPartnerInfo().getUserDeletedAt() != null ? user.getPartnerInfo().getUserDeletedAt().format(DATE_FORMATTER) : "", dataStyle);
                     }
                 }
             } else {
                 // 일반 회원 헤더
                 createHeaderCell(headerRow, colNum++, "구분", headerStyle);
-                createHeaderCell(headerRow, colNum++, "사용자 ID", headerStyle);
+                createHeaderCell(headerRow, colNum++, "UID", headerStyle);
+                createHeaderCell(headerRow, colNum++, "가입 방식", headerStyle);
                 createHeaderCell(headerRow, colNum++, "이름", headerStyle);
                 createHeaderCell(headerRow, colNum++, "이메일", headerStyle);
-                createHeaderCell(headerRow, colNum++, "휴대전화 번호", headerStyle);
+                createHeaderCell(headerRow, colNum++, "전화번호", headerStyle);
+                createHeaderCell(headerRow, colNum++, "파트너 지원 상태", headerStyle);
                 createHeaderCell(headerRow, colNum++, "계정 활성화 여부", headerStyle);
                 createHeaderCell(headerRow, colNum++, "가입일", headerStyle);
+                createHeaderCell(headerRow, colNum++, "탈퇴일", headerStyle);
 
                 // 데이터 행 생성
                 int rowNum = 1;
@@ -94,11 +103,14 @@ public class ExcelUtil {
 
                         createDataCell(row, colNum++, user.getCategory(), dataStyle);
                         createDataCell(row, colNum++, user.getUserInfo().getId() != null ? user.getUserInfo().getId().toString() : "", dataStyle);
+                        createDataCell(row, colNum++, user.getUserInfo().getProvider() != null ? user.getUserInfo().getProvider() : "LOCAL", dataStyle);
                         createDataCell(row, colNum++, user.getUserInfo().getName() != null ? user.getUserInfo().getName() : "", dataStyle);
                         createDataCell(row, colNum++, user.getUserInfo().getEmail() != null ? user.getUserInfo().getEmail() : "", dataStyle);
                         createDataCell(row, colNum++, user.getUserInfo().getPhone() != null ? user.getUserInfo().getPhone() : "", dataStyle);
+                        createDataCell(row, colNum++, convertPartnerStatusToKorean(user.getUserInfo().getPartnerStatus()), dataStyle);
                         createDataCell(row, colNum++, user.getUserInfo().getIsActive() != null ? (user.getUserInfo().getIsActive() ? "활성" : "비활성") : "", dataStyle);
                         createDataCell(row, colNum++, user.getUserInfo().getCreatedAt() != null ? user.getUserInfo().getCreatedAt().format(DATE_FORMATTER) : "", dataStyle);
+                        createDataCell(row, colNum++, user.getUserInfo().getDeletedAt() != null ? user.getUserInfo().getDeletedAt().format(DATE_FORMATTER) : "", dataStyle);
                     }
                 }
             }
@@ -164,6 +176,26 @@ public class ExcelUtil {
         Cell cell = row.createCell(colNum);
         cell.setCellValue(value);
         cell.setCellStyle(style);
+    }
+
+    /**
+     * 파트너 상태를 한글로 변환
+     */
+    private String convertPartnerStatusToKorean(String partnerStatus) {
+        if (partnerStatus == null || partnerStatus.trim().isEmpty()) {
+            return "-";
+        }
+        
+        switch (partnerStatus.toUpperCase()) {
+            case "PENDING":
+                return "대기";
+            case "APPROVED":
+                return "승인";
+            case "REJECTED":
+                return "반려";
+            default:
+                return partnerStatus;
+        }
     }
 }
 

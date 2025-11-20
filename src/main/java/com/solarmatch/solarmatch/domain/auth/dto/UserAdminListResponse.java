@@ -52,11 +52,20 @@ public class UserAdminListResponse {
         @Schema(description = "휴대전화 번호", example = "010-1234-5678")
         private String phone;
 
+        @Schema(description = "가입 방식", example = "LOCAL", allowableValues = {"LOCAL", "KAKAO"})
+        private String provider;
+
+        @Schema(description = "파트너 지원 상태", example = "PENDING", allowableValues = {"PENDING", "APPROVED", "REJECTED"})
+        private String partnerStatus;
+
         @Schema(description = "계정 활성화 여부", example = "true")
         private Boolean isActive;
 
         @Schema(description = "가입일", example = "2024-01-15T09:30:00")
         private LocalDateTime createdAt;
+
+        @Schema(description = "탈퇴일", example = "2024-02-15T10:30:00")
+        private LocalDateTime deletedAt;
     }
 
     /**
@@ -70,6 +79,9 @@ public class UserAdminListResponse {
     public static class PartnerInfo {
         @Schema(description = "사용자 ID", example = "1")
         private Integer userId;
+
+        @Schema(description = "가입 방식", example = "LOCAL", allowableValues = {"LOCAL", "KAKAO"})
+        private String provider;
 
         @Schema(description = "업체명", example = "태양광 전문 설치업체")
         private String companyName;
@@ -106,19 +118,30 @@ public class UserAdminListResponse {
 
         @Schema(description = "신청일", example = "2024-01-15T09:30:00")
         private LocalDateTime createdAt;
+
+        @Schema(description = "가입일 (유저 가입일)", example = "2024-01-15T09:30:00")
+        private LocalDateTime userCreatedAt;
+
+        @Schema(description = "탈퇴일 (유저 탈퇴일)", example = "2024-02-15T10:30:00")
+        private LocalDateTime userDeletedAt;
     }
 
     /**
      * Entity to DTO - 일반 회원
+     * @param user 사용자 엔티티
+     * @param partnerStatus 파트너 지원 상태 (null: 파트너 지원 없음, PENDING: 대기 중, APPROVED: 승인됨, REJECTED: 반려됨)
      */
-    public static UserAdminListResponse fromUser(User user) {
+    public static UserAdminListResponse fromUser(User user, String partnerStatus) {
         UserInfo userInfo = UserInfo.builder()
                 .id(user.getId())
                 .name(user.getName())
                 .email(user.getEmail())
                 .phone(user.getPhone())
+                .provider(user.getProvider() != null ? user.getProvider().name() : "LOCAL")
+                .partnerStatus(partnerStatus)
                 .isActive(user.getIsActive())
                 .createdAt(user.getCreatedAt())
+                .deletedAt(user.getDeletedAt())
                 .build();
 
         return UserAdminListResponse.builder()
@@ -134,6 +157,7 @@ public class UserAdminListResponse {
     public static UserAdminListResponse fromPartner(Partner partner, String logoUrl) {
         PartnerInfo partnerInfo = PartnerInfo.builder()
                 .userId(partner.getUser().getId())
+                .provider(partner.getUser().getProvider() != null ? partner.getUser().getProvider().name() : "LOCAL")
                 .companyName(partner.getCompanyName())
                 .baseAddress(partner.getBaseAddress())
                 .detailAddress(partner.getDetailAddress())
@@ -146,6 +170,8 @@ public class UserAdminListResponse {
                 .status(partner.getStatus().name())
                 .isActive(partner.getUser().getIsActive())
                 .createdAt(partner.getCreatedAt())
+                .userCreatedAt(partner.getUser().getCreatedAt())
+                .userDeletedAt(partner.getUser().getDeletedAt())
                 .build();
 
         return UserAdminListResponse.builder()

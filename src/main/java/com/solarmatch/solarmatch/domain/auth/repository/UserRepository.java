@@ -59,31 +59,35 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     Page<User> findUsersWithoutPartners(Pageable pageable);
 
     /**
-     * 파트너가 없는 사용자 목록 조회 (관리자용 - 페이지네이션, 삭제된 회원 포함)
+     * 파트너가 없거나 파트너 상태가 PENDING인 사용자 목록 조회 (관리자용 - 페이지네이션, 삭제된 회원 포함)
+     * 파트너가 APPROVED 상태인 경우는 제외 (PARTNER 목록에 표시됨)
      */
     @Query("SELECT u FROM User u " +
            "WHERE u.role != 'ADMIN' " +
-           "AND NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "AND (NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "     OR EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL AND p.status = 'PENDING')) " +
            "ORDER BY u.createdAt DESC")
     Page<User> findUsersWithoutPartnersIncludingDeleted(Pageable pageable);
 
     /**
      * 탈퇴한 일반 회원만 조회 (관리자용 - 페이지네이션)
-     * 파트너가 없는 사용자 중에서 탈퇴한 회원만 조회 (isActive = false)
+     * 파트너가 없거나 파트너 상태가 PENDING인 사용자 중에서 탈퇴한 회원만 조회 (isActive = false)
      */
     @Query("SELECT u FROM User u " +
            "WHERE u.role != 'ADMIN' " +
            "AND u.isActive = false " +
-           "AND NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "AND (NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "     OR EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL AND p.status = 'PENDING')) " +
            "ORDER BY u.createdAt DESC")
     Page<User> findDeletedUsersWithoutPartners(Pageable pageable);
 
     /**
-     * 파트너가 없는 사용자 목록 조회 (관리자용 - 전체 조회, 삭제된 회원 포함, 엑셀용)
+     * 파트너가 없거나 파트너 상태가 PENDING인 사용자 목록 조회 (관리자용 - 전체 조회, 삭제된 회원 포함, 엑셀용)
      */
     @Query("SELECT u FROM User u " +
            "WHERE u.role != 'ADMIN' " +
-           "AND NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "AND (NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "     OR EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL AND p.status = 'PENDING')) " +
            "ORDER BY u.createdAt DESC")
     List<User> findAllUsersWithoutPartnersIncludingDeleted();
 
@@ -93,7 +97,8 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @Query("SELECT u FROM User u " +
            "WHERE u.role != 'ADMIN' " +
            "AND u.isActive = false " +
-           "AND NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "AND (NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "     OR EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL AND p.status = 'PENDING')) " +
            "ORDER BY u.createdAt DESC")
     List<User> findAllDeletedUsersWithoutPartners();
 }

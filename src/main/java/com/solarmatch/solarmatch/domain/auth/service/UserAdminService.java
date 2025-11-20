@@ -94,7 +94,15 @@ public class UserAdminService {
             }
             
             resultList = userPage.getContent().stream()
-                    .map(UserAdminListResponse::fromUser)
+                    .map(user -> {
+                        // 파트너 정보 조회 (PENDING 상태인 경우도 포함)
+                        Partner partner = partnerRepository.findByUserIdAndDeletedAtIsNull(user.getId()).orElse(null);
+                        String partnerStatus = null;
+                        if (partner != null) {
+                            partnerStatus = partner.getStatus().name();
+                        }
+                        return UserAdminListResponse.fromUser(user, partnerStatus);
+                    })
                     .collect(Collectors.toList());
             
             total = userPage.getTotalElements();
@@ -288,7 +296,15 @@ public class UserAdminService {
             }
             
             resultList = users.stream()
-                    .map(UserAdminListResponse::fromUser)
+                    .map(user -> {
+                        // 파트너 정보 조회 (PENDING 상태인 경우도 포함)
+                        Partner partner = partnerRepository.findByUserIdAndDeletedAtIsNull(user.getId()).orElse(null);
+                        String partnerStatus = null;
+                        if (partner != null) {
+                            partnerStatus = partner.getStatus().name();
+                        }
+                        return UserAdminListResponse.fromUser(user, partnerStatus);
+                    })
                     .collect(Collectors.toList());
         }
         
