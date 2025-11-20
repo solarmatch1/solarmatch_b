@@ -242,6 +242,60 @@ public class UserAdminService {
     }
 
     /**
+     * 관리자용: 회원 목록 전체 조회 (엑셀 추출용, 페이징 없음)
+     * @param type 필터 타입 (USER: 일반 회원, PARTNER: 파트너)
+     * @param showDeletedOnly 탈퇴 회원만 보기 여부 (true: 탈퇴 회원만, false: 전체)
+     */
+    public List<UserAdminListResponse> getAllUserListForExcel(String type, Boolean showDeletedOnly) {
+        // showDeletedOnly가 null이면 false로 처리
+        boolean isDeletedOnly = Boolean.TRUE.equals(showDeletedOnly);
+        
+        log.info("관리자: 회원 목록 전체 조회 (엑셀용) - type: {}, showDeletedOnly: {}, isDeletedOnly: {}", 
+                type, showDeletedOnly, isDeletedOnly);
+        
+        List<UserAdminListResponse> resultList;
+        
+        if ("PARTNER".equalsIgnoreCase(type)) {
+            List<Partner> partners;
+            
+            if (isDeletedOnly) {
+                // 탈퇴한 파트너만 조회
+                partners = partnerRepository.findAllDeletedPartnersOrderByCreatedAtDesc();
+                log.info("관리자: 탈퇴한 파트너 목록 전체 조회 - 전체: {}개", partners.size());
+            } else {
+                // 파트너만 조회 (삭제된 파트너 포함)
+                partners = partnerRepository.findAllPartnersOrderByCreatedAtDesc();
+                log.info("관리자: 파트너 목록 전체 조회 - 전체: {}개", partners.size());
+            }
+            
+            resultList = partners.stream()
+                    .map(partner -> {
+                        String logoUrl = getLogoUrl(partner);
+                        return UserAdminListResponse.fromPartner(partner, logoUrl);
+                    })
+                    .collect(Collectors.toList());
+        } else {
+            List<User> users;
+            
+            if (isDeletedOnly) {
+                // 탈퇴한 일반 회원만 조회
+                users = userRepository.findAllDeletedUsersWithoutPartners();
+                log.info("관리자: 탈퇴한 일반 회원 목록 전체 조회 - 전체: {}개", users.size());
+            } else {
+                // 일반 회원만 조회 (파트너가 없는 사용자, 삭제된 회원 포함)
+                users = userRepository.findAllUsersWithoutPartnersIncludingDeleted();
+                log.info("관리자: 일반 회원 목록 전체 조회 - 전체: {}개", users.size());
+            }
+            
+            resultList = users.stream()
+                    .map(UserAdminListResponse::fromUser)
+                    .collect(Collectors.toList());
+        }
+        
+        return resultList;
+    }
+
+    /**
      * 파트너의 로고 이미지 URL 조회
      */
     private String getLogoUrl(Partner partner) {

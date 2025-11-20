@@ -64,5 +64,19 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
     @Query(value = "SELECT DISTINCT p FROM Partner p JOIN FETCH p.user WHERE p.user.isActive = false ORDER BY p.createdAt DESC",
            countQuery = "SELECT COUNT(DISTINCT p) FROM Partner p WHERE p.user.isActive = false")
     Page<Partner> findAllByDeletedAtIsNotNullOrderByCreatedAtDesc(Pageable pageable);
+
+    /**
+     * 모든 파트너 목록 조회 (관리자용 - 전체 조회, 삭제된 파트너 포함, 엑셀용)
+     * User 정보를 함께 로드하여 N+1 문제 방지
+     */
+    @Query("SELECT DISTINCT p FROM Partner p JOIN FETCH p.user ORDER BY p.createdAt DESC")
+    List<Partner> findAllPartnersOrderByCreatedAtDesc();
+
+    /**
+     * 탈퇴한 파트너만 조회 (관리자용 - 전체 조회, 엑셀용)
+     * User 정보를 함께 로드하여 N+1 문제 방지
+     */
+    @Query("SELECT DISTINCT p FROM Partner p JOIN FETCH p.user WHERE p.user.isActive = false ORDER BY p.createdAt DESC")
+    List<Partner> findAllDeletedPartnersOrderByCreatedAtDesc();
 }
 

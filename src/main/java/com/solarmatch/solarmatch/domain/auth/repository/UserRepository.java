@@ -77,5 +77,24 @@ public interface UserRepository extends JpaRepository<User, Integer> {
            "AND NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
            "ORDER BY u.createdAt DESC")
     Page<User> findDeletedUsersWithoutPartners(Pageable pageable);
+
+    /**
+     * 파트너가 없는 사용자 목록 조회 (관리자용 - 전체 조회, 삭제된 회원 포함, 엑셀용)
+     */
+    @Query("SELECT u FROM User u " +
+           "WHERE u.role != 'ADMIN' " +
+           "AND NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "ORDER BY u.createdAt DESC")
+    List<User> findAllUsersWithoutPartnersIncludingDeleted();
+
+    /**
+     * 탈퇴한 일반 회원만 조회 (관리자용 - 전체 조회, 엑셀용)
+     */
+    @Query("SELECT u FROM User u " +
+           "WHERE u.role != 'ADMIN' " +
+           "AND u.isActive = false " +
+           "AND NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
+           "ORDER BY u.createdAt DESC")
+    List<User> findAllDeletedUsersWithoutPartners();
 }
 

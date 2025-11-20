@@ -6,15 +6,27 @@ import com.solarmatch.solarmatch.domain.auth.dto.UserAdminUpdateRequest;
 import com.solarmatch.solarmatch.domain.auth.service.UserAdminService;
 import com.solarmatch.solarmatch.global.dto.ApiResponse;
 import com.solarmatch.solarmatch.global.dto.PageResponse;
+import com.solarmatch.solarmatch.global.util.ExcelUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/users")
@@ -24,6 +36,7 @@ import org.springframework.web.bind.annotation.*;
 public class UserAdminController {
 
     private final UserAdminService userAdminService;
+    private final ExcelUtil excelUtil;
 
     /**
      * 회원 목록 조회 (관리자용)
@@ -211,6 +224,91 @@ public class UserAdminController {
             log.error("회원 탈퇴 처리 중 오류 발생: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("회원 탈퇴 처리 중 오류가 발생했습니다."));
+        }
+    }
+
+    /**
+     * 회원 목록 엑셀 다운로드 (관리자용)
+     */
+    @GetMapping("/excel")
+    @Operation(
+        summary = "회원 목록 엑셀 다운로드",
+        description = "회원 목록을 엑셀 파일로 다운로드합니다.\n\n" +
+                      "**관리자 전용**\n" +
+                      "- 페이징 없이 전체 데이터 조회\n" +
+                      "- 타입별 필터링 가능\n" +
+                      "- 탈퇴 회원만 보기 옵션 지원\n\n" +
+                      "**파라미터:**\n" +
+                      "- type: 필터 타입 (USER: 일반 회원, PARTNER: 파트너) - 필수\n" +
+                      "- showDeletedOnly: 탈퇴 회원만 보기 (기본값: false)\n\n" +
+                      "**응답:**\n" +
+                      "- Excel 파일 (.xlsx) 다운로드"
+    )
+    @ApiResponses(value = {
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "엑셀 파일 다운로드 성공",
+            content = @Content(mediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "잘못된 요청 파라미터"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 실패"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "서버 오류")
+    })
+    public ResponseEntity<byte[]> downloadUserListExcel(
+            @Parameter(description = "필터 타입", schema = @Schema(type = "string", allowableValues = {"USER", "PARTNER"}))
+            @RequestParam String type,
+            @Parameter(description = "탈퇴 회원만 보기", schema = @Schema(type = "boolean"))
+            @RequestParam(required = false) Boolean showDeletedOnly) {
+        
+        log.info("관리자: 회원 목록 엑셀 다운로드 요청 - type: {}, showDeletedOnly: {}", type, showDeletedOnly);
+        
+        try {
+            // 타입 필수 검사
+            if (type == null || type.trim().isEmpty()) {
+                return ResponseEntity.badRequest().build();
+            }
+            
+            // 타입 유효성 검사
+            if (!"USER".equalsIgnoreCase(type) && !"PARTNER".equalsIgnoreCase(type)) {
+                return ResponseEntity.badRequest().build();
+            }
+            
+            // 전체 회원 목록 조회 (페이징 없음)
+            List<UserAdminListResponse> userList = userAdminService.getAllUserListForExcel(type, showDeletedOnly);
+            
+            // 엑셀 파일 생성
+            byte[] excelBytes = excelUtil.generateUserListExcel(userList, type);
+            
+            // 파일명 생성
+            String fileName = String.format("회원목록_%s_%s.xlsx", 
+                    type, 
+                    LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")));
+            
+            // HTTP 헤더 설정
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+            
+            // Content-Disposition 헤더 설정 (RFC 5987 형식으로 UTF-8 인코딩)
+            ContentDisposition contentDisposition = ContentDisposition.builder("attachment")
+                    .filename(fileName, StandardCharsets.UTF_8)
+                    .build();
+            headers.setContentDisposition(contentDisposition);
+            
+            headers.setContentLength(excelBytes.length);
+            
+            log.info("관리자: 회원 목록 엑셀 다운로드 완료 - type: {}, 건수: {}", type, userList.size());
+            
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(excelBytes);
+            
+        } catch (IOException e) {
+            log.error("엑셀 파일 생성 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().build();
+            
+        } catch (Exception e) {
+            log.error("회원 목록 엑셀 다운로드 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().build();
         }
     }
 }
