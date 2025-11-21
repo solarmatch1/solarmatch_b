@@ -1,5 +1,6 @@
 package com.solarmatch.solarmatch.domain.auth.controller;
 
+import com.solarmatch.solarmatch.domain.auth.dto.TodayRegistrationStatsResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminDetailResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminListResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminUpdateRequest;
@@ -316,6 +317,37 @@ public class UserAdminController {
         } catch (Exception e) {
             log.error("회원 목록 엑셀 다운로드 중 오류 발생: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    /**
+     * 오늘 가입 고객 통계 조회 (관리자용)
+     */
+    @GetMapping("/stats/today-registrations")
+    @Operation(
+        summary = "오늘 가입 고객 통계 조회",
+        description = "오늘 가입한 고객 통계를 조회합니다.\n\n" +
+                      "**관리자 전용**\n" +
+                      "- 전체: 오늘 가입한 모든 회원 수 (ADMIN 제외, 탈퇴한 회원 제외)\n" +
+                      "- 파트너: 오늘 승인된 파트너 수 (관리자가 오늘 승인한 파트너)\n\n" +
+                      "**참고:**\n" +
+                      "- 일반 회원은 가입일(User.createdAt) 기준\n" +
+                      "- 파트너는 승인일(Partner.approvedAt) 기준"
+    )
+    public ResponseEntity<ApiResponse<TodayRegistrationStatsResponse>> getTodayRegistrationStats() {
+        
+        log.info("관리자: 오늘 가입 고객 통계 조회 요청");
+
+        try {
+            TodayRegistrationStatsResponse response = userAdminService.getTodayRegistrationStats();
+            return ResponseEntity.ok(
+                ApiResponse.success("오늘 가입 고객 통계를 조회했습니다.", response)
+            );
+
+        } catch (Exception e) {
+            log.error("오늘 가입 고객 통계 조회 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("통계 조회 중 오류가 발생했습니다."));
         }
     }
 }

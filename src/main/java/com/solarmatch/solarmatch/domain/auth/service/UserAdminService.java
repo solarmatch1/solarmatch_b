@@ -1,5 +1,6 @@
 package com.solarmatch.solarmatch.domain.auth.service;
 
+import com.solarmatch.solarmatch.domain.auth.dto.TodayRegistrationStatsResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminDetailResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminListResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminUpdateRequest;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -191,7 +193,8 @@ public class UserAdminService {
                     // 파트너 승인 시 User의 role을 PARTNER로 변경
                     if (oldStatus != Partner.Status.APPROVED) {
                         user.setRole(User.Role.PARTNER);
-                        log.info("관리자: 파트너 승인으로 User role 변경 - userId={}, role=PARTNER", user.getId());
+                        log.info("관리자: 파트너 승인으로 User role 변경 - userId={}, role=PARTNER, approvedAt={}", 
+                                user.getId(), partner.getApprovedAt());
                     }
                 } else if (newStatus == Partner.Status.REJECTED) {
                     partner.reject();
@@ -346,6 +349,28 @@ public class UserAdminService {
         }
         
         return resultList;
+    }
+
+    /**
+     * 오늘 가입 고객 통계 조회 (관리자용)
+     * - 전체: 오늘 가입한 모든 회원 수 (ADMIN 제외, 탈퇴한 회원 제외)
+     * - 파트너: 오늘 승인된 파트너 수
+     */
+    public TodayRegistrationStatsResponse getTodayRegistrationStats() {
+        LocalDate today = LocalDate.now();
+        
+        // 오늘 가입한 전체 회원 수
+        Long total = userRepository.countTodayRegistrations(today);
+        
+        // 오늘 승인된 파트너 수
+        Long partner = partnerRepository.countTodayApprovedPartners(today);
+        
+        log.info("오늘 가입 고객 통계 조회 - 전체: {}, 파트너: {}", total, partner);
+        
+        return TodayRegistrationStatsResponse.builder()
+                .total(total)
+                .partner(partner)
+                .build();
     }
 
     /**

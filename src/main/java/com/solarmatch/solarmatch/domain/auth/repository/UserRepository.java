@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -109,5 +110,15 @@ public interface UserRepository extends JpaRepository<User, Integer> {
            "     OR EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL AND p.status = 'PENDING')) " +
            "ORDER BY u.createdAt DESC")
     List<User> findAllDeletedUsersWithoutPartners();
+
+    /**
+     * 오늘 가입한 전체 회원 수 조회 (관리자용)
+     * ADMIN 제외, 탈퇴한 회원 제외
+     */
+    @Query("SELECT COUNT(u) FROM User u " +
+           "WHERE u.role != 'ADMIN' " +
+           "AND u.deletedAt IS NULL " +
+           "AND DATE(u.createdAt) = :date")
+    Long countTodayRegistrations(LocalDate date);
 }
 

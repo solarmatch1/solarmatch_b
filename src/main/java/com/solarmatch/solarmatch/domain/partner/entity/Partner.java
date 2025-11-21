@@ -120,6 +120,12 @@ public class Partner {
     @Column
     private LocalDateTime deletedAt;
 
+    /**
+     * 파트너 승인일 (관리자가 승인한 날짜)
+     */
+    @Column(name = "approved_at")
+    private LocalDateTime approvedAt;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
@@ -144,6 +150,10 @@ public class Partner {
      */
     public void approve() {
         this.status = Status.APPROVED;
+        // 최초 승인 시에만 approvedAt 설정 (재승인 시에는 변경하지 않음)
+        if (this.approvedAt == null) {
+            this.approvedAt = LocalDateTime.now();
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -107,5 +108,16 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
      */
     @Query("SELECT DISTINCT p FROM Partner p JOIN FETCH p.user WHERE p.user.isActive = false ORDER BY p.createdAt DESC")
     List<Partner> findAllDeletedPartnersOrderByCreatedAtDesc();
+
+    /**
+     * 오늘 승인된 파트너 수 조회 (관리자용)
+     * 삭제되지 않은 파트너만, APPROVED 상태만
+     */
+    @Query("SELECT COUNT(p) FROM Partner p " +
+           "WHERE p.deletedAt IS NULL " +
+           "AND p.status = 'APPROVED' " +
+           "AND p.approvedAt IS NOT NULL " +
+           "AND DATE(p.approvedAt) = :date")
+    Long countTodayApprovedPartners(LocalDate date);
 }
 
