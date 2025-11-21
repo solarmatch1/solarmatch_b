@@ -59,6 +59,12 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
     List<Partner> findByUserId(Integer userId);
 
     /**
+     * 사용자별 파트너 조회 (삭제된 파트너 포함, 관리자용 - 최신순 첫 번째)
+     */
+    @Query("SELECT p FROM Partner p WHERE p.user.id = :userId ORDER BY p.createdAt DESC")
+    Optional<Partner> findFirstByUserIdOrderByCreatedAtDesc(Integer userId);
+
+    /**
      * 삭제되지 않은 파트너 상세 조회
      */
     Optional<Partner> findByIdAndDeletedAtIsNull(Integer id);

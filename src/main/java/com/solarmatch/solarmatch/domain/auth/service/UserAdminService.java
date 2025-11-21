@@ -136,9 +136,9 @@ public class UserAdminService {
             log.info("관리자: 회원 조회 완료 - id={}, role={}, provider={}, isActive={}, deletedAt={}", 
                     id, user.getRole(), user.getProvider(), user.getIsActive(), user.getDeletedAt());
             
-            // 파트너 정보 조회 (있는 경우, 삭제되지 않은 파트너만)
-            // 관리자용이지만 현재 활성화된 파트너 정보만 조회
-            Partner partner = partnerRepository.findByUserIdAndDeletedAtIsNull(user.getId()).orElse(null);
+            // 파트너 정보 조회 (관리자용이므로 삭제된 파트너도 포함)
+            // role이 PARTNER인 경우 파트너 정보가 있어야 하므로 삭제된 것도 조회
+            Partner partner = partnerRepository.findFirstByUserIdOrderByCreatedAtDesc(user.getId()).orElse(null);
             
             if (partner != null) {
                 log.info("관리자: 파트너 정보 조회 완료 - partnerId={}, status={}, serviceAreas={}", 

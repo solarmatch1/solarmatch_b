@@ -61,9 +61,11 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     /**
      * 파트너가 없거나 파트너 상태가 PENDING인 사용자 목록 조회 (관리자용 - 페이지네이션, 삭제된 회원 포함)
      * 파트너가 APPROVED 상태인 경우는 제외 (PARTNER 목록에 표시됨)
+     * role이 PARTNER인 사용자는 제외 (PARTNER 목록에 표시됨)
      */
     @Query("SELECT u FROM User u " +
            "WHERE u.role != 'ADMIN' " +
+           "AND u.role != 'PARTNER' " +
            "AND (NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
            "     OR EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL AND p.status = 'PENDING')) " +
            "ORDER BY u.createdAt DESC")
@@ -72,9 +74,11 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     /**
      * 탈퇴한 일반 회원만 조회 (관리자용 - 페이지네이션)
      * 파트너가 없거나 파트너 상태가 PENDING인 사용자 중에서 탈퇴한 회원만 조회 (isActive = false)
+     * role이 PARTNER인 사용자는 제외 (PARTNER 목록에 표시됨)
      */
     @Query("SELECT u FROM User u " +
            "WHERE u.role != 'ADMIN' " +
+           "AND u.role != 'PARTNER' " +
            "AND u.isActive = false " +
            "AND (NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
            "     OR EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL AND p.status = 'PENDING')) " +
@@ -83,9 +87,11 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     /**
      * 파트너가 없거나 파트너 상태가 PENDING인 사용자 목록 조회 (관리자용 - 전체 조회, 삭제된 회원 포함, 엑셀용)
+     * role이 PARTNER인 사용자는 제외 (PARTNER 목록에 표시됨)
      */
     @Query("SELECT u FROM User u " +
            "WHERE u.role != 'ADMIN' " +
+           "AND u.role != 'PARTNER' " +
            "AND (NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
            "     OR EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL AND p.status = 'PENDING')) " +
            "ORDER BY u.createdAt DESC")
@@ -93,9 +99,11 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     /**
      * 탈퇴한 일반 회원만 조회 (관리자용 - 전체 조회, 엑셀용)
+     * role이 PARTNER인 사용자는 제외 (PARTNER 목록에 표시됨)
      */
     @Query("SELECT u FROM User u " +
            "WHERE u.role != 'ADMIN' " +
+           "AND u.role != 'PARTNER' " +
            "AND u.isActive = false " +
            "AND (NOT EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL) " +
            "     OR EXISTS (SELECT 1 FROM Partner p WHERE p.user.id = u.id AND p.deletedAt IS NULL AND p.status = 'PENDING')) " +
