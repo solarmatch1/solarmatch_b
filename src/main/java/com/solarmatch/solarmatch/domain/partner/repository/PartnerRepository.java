@@ -21,10 +21,22 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
     /**
      * 모든 파트너 목록 조회 (관리자용 - 페이지네이션, 삭제된 파트너 포함)
      * User 정보를 함께 로드하여 N+1 문제 방지
+     * @deprecated PENDING 상태 파트너는 일반 회원 목록에 표시되므로, APPROVED 상태만 조회하는 메서드를 사용하세요
      */
+    @Deprecated
     @Query(value = "SELECT DISTINCT p FROM Partner p JOIN FETCH p.user ORDER BY p.createdAt DESC",
            countQuery = "SELECT COUNT(DISTINCT p) FROM Partner p")
     Page<Partner> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
+    /**
+     * 승인/반려된 파트너 목록 조회 (관리자용 - 페이지네이션, 삭제된 파트너 포함)
+     * User 정보를 함께 로드하여 N+1 문제 방지
+     * PENDING 상태는 일반 회원 목록에 표시되므로 제외
+     * APPROVED와 REJECTED 상태만 조회
+     */
+    @Query(value = "SELECT DISTINCT p FROM Partner p JOIN FETCH p.user WHERE p.status IN ('APPROVED', 'REJECTED') ORDER BY p.createdAt DESC",
+           countQuery = "SELECT COUNT(DISTINCT p) FROM Partner p WHERE p.status IN ('APPROVED', 'REJECTED')")
+    Page<Partner> findAllApprovedPartnersOrderByCreatedAtDesc(Pageable pageable);
 
     /**
      * 상태별 파트너 목록 조회 (관리자용 - 페이지네이션)
@@ -68,9 +80,20 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
     /**
      * 모든 파트너 목록 조회 (관리자용 - 전체 조회, 삭제된 파트너 포함, 엑셀용)
      * User 정보를 함께 로드하여 N+1 문제 방지
+     * @deprecated PENDING 상태 파트너는 일반 회원 목록에 표시되므로, APPROVED 상태만 조회하는 메서드를 사용하세요
      */
+    @Deprecated
     @Query("SELECT DISTINCT p FROM Partner p JOIN FETCH p.user ORDER BY p.createdAt DESC")
     List<Partner> findAllPartnersOrderByCreatedAtDesc();
+
+    /**
+     * 승인/반려된 파트너 목록 조회 (관리자용 - 전체 조회, 삭제된 파트너 포함, 엑셀용)
+     * User 정보를 함께 로드하여 N+1 문제 방지
+     * PENDING 상태는 일반 회원 목록에 표시되므로 제외
+     * APPROVED와 REJECTED 상태만 조회
+     */
+    @Query("SELECT DISTINCT p FROM Partner p JOIN FETCH p.user WHERE p.status IN ('APPROVED', 'REJECTED') ORDER BY p.createdAt DESC")
+    List<Partner> findAllApprovedPartnersOrderByCreatedAtDesc();
 
     /**
      * 탈퇴한 파트너만 조회 (관리자용 - 전체 조회, 엑셀용)

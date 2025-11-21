@@ -61,9 +61,10 @@ public class UserAdminService {
                 log.info("관리자: 탈퇴한 파트너 목록 조회 - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
                         page, pageSize, partnerPage.getTotalElements());
             } else {
-                // 파트너만 조회 (삭제된 파트너 포함)
-                partnerPage = partnerRepository.findAllByOrderByCreatedAtDesc(pageable);
-                log.info("관리자: 파트너 목록 조회 (전체) - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
+                // 파트너만 조회 (APPROVED, REJECTED 상태만, 삭제된 파트너 포함)
+                // PENDING 상태는 일반 회원 목록에 표시되므로 제외
+                partnerPage = partnerRepository.findAllApprovedPartnersOrderByCreatedAtDesc(pageable);
+                log.info("관리자: 파트너 목록 조회 (APPROVED, REJECTED) - 페이지: {}, 페이지 크기: {}, 전체: {}개", 
                         page, pageSize, partnerPage.getTotalElements());
             }
             
@@ -271,9 +272,10 @@ public class UserAdminService {
                 partners = partnerRepository.findAllDeletedPartnersOrderByCreatedAtDesc();
                 log.info("관리자: 탈퇴한 파트너 목록 전체 조회 - 전체: {}개", partners.size());
             } else {
-                // 파트너만 조회 (삭제된 파트너 포함)
-                partners = partnerRepository.findAllPartnersOrderByCreatedAtDesc();
-                log.info("관리자: 파트너 목록 전체 조회 - 전체: {}개", partners.size());
+                // 파트너만 조회 (APPROVED, REJECTED 상태만, 삭제된 파트너 포함)
+                // PENDING 상태는 일반 회원 목록에 표시되므로 제외
+                partners = partnerRepository.findAllApprovedPartnersOrderByCreatedAtDesc();
+                log.info("관리자: 파트너 목록 전체 조회 (APPROVED, REJECTED) - 전체: {}개", partners.size());
             }
             
             resultList = partners.stream()
