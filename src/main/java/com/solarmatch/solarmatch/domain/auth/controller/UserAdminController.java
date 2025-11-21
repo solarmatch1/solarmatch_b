@@ -157,10 +157,17 @@ public class UserAdminController {
         summary = "회원 정보 수정",
         description = "회원 정보를 수정합니다.\n\n" +
                       "**관리자 전용**\n" +
-                      "- 파트너인 경우에만 수정 가능\n" +
+                      "- 파트너 신청 내역이 있는 회원만 수정 가능 (PENDING, APPROVED, REJECTED 상태 모두 가능)\n" +
+                      "  - PENDING: 대기 중인 파트너 신청\n" +
+                      "  - APPROVED: 승인된 파트너\n" +
+                      "  - REJECTED: 반려된 파트너 신청\n" +
                       "- 파트너 상태 (PENDING, APPROVED, REJECTED) 수정 가능\n" +
                       "- 업체명 수정 가능\n" +
-                      "- 업체 소개글 수정 가능"
+                      "- 업체 소개글 수정 가능\n" +
+                      "- 로고 이미지 변경 가능 (선택적, 이미지 업로드 API로 업로드 후 받은 ID 사용)\n\n" +
+                      "**주의사항:**\n" +
+                      "- 일반 회원(파트너 신청 내역이 없는 회원)은 수정할 수 없습니다.\n" +
+                      "- 탈퇴한 회원은 수정할 수 없습니다."
     )
     public ResponseEntity<ApiResponse<UserAdminDetailResponse>> updateUser(
             @Parameter(description = "회원 ID", example = "1")

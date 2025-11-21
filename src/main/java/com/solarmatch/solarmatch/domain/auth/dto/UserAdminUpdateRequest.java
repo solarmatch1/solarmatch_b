@@ -21,5 +21,8 @@ public class UserAdminUpdateRequest {
     @Schema(description = "업체 소개글 (파트너인 경우만)", example = "태양광 설치 전문 업체입니다.")
     @Size(max = 5000, message = "업체 소개글은 5000자 이내로 입력해주세요.")
     private String companyIntroduction;
+
+    @Schema(description = "로고 이미지 ID (이미지 업로드 API로 업로드 후 받은 ID, 선택적)", example = "1")
+    private Integer logoImageId;
 }
 

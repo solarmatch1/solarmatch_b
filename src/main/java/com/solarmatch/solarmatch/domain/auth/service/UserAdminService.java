@@ -158,18 +158,26 @@ public class UserAdminService {
 
     /**
      * 관리자용: 회원 정보 수정
-     * - 파트너인 경우: 파트너 상태, 업체명, 업체 소개글 수정 가능
+     * - 파트너 신청 내역이 있는 회원만 수정 가능 (PENDING, APPROVED, REJECTED 상태 모두 가능)
+     * - 파트너 상태, 업체명, 업체 소개글, 로고 이미지 수정 가능
+     * - 탈퇴한 회원은 수정할 수 없음
      */
     @Transactional
     public UserAdminDetailResponse updateUser(Integer id, UserAdminUpdateRequest request) {
-        User user = userRepository.findByIdAndDeletedAtIsNull(id)
+        // 회원 조회 (탈퇴 여부 확인을 위해 findById 사용)
+        User user = userRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("회원을 찾을 수 없습니다."));
         
-        // 파트너 정보 조회
+        // 탈퇴한 회원인지 확인
+        if (user.getDeletedAt() != null) {
+            throw new IllegalArgumentException("탈퇴한 회원은 수정할 수 없습니다.");
+        }
+        
+        // 파트너 정보 조회 (PENDING, APPROVED, REJECTED 상태 모두 포함)
         Partner partner = partnerRepository.findByUserIdAndDeletedAtIsNull(user.getId()).orElse(null);
         
         if (partner == null) {
-            throw new IllegalArgumentException("파트너 정보가 없습니다. 일반 회원은 수정할 수 없습니다.");
+            throw new IllegalArgumentException("파트너 신청 내역이 없습니다. 일반 회원(파트너 신청 내역이 없는 회원)은 수정할 수 없습니다.");
         }
         
         // 파트너 상태 업데이트
@@ -211,6 +219,33 @@ public class UserAdminService {
         if (request.getCompanyIntroduction() != null) {
             partner.setCompanyIntroduction(request.getCompanyIntroduction());
             log.info("관리자: 업체 소개글 수정 - id={}", partner.getId());
+        }
+        
+        // 로고 이미지 업데이트 (선택적)
+        if (request.getLogoImageId() != null) {
+            // 이미지 존재 여부 및 타입 확인
+            imageRepository.findByIdAndDeletedAtIsNull(request.getLogoImageId())
+                    .ifPresentOrElse(
+                            image -> {
+                                // 이미지 타입이 LOGO인지 확인
+                                if (image.getImageType() != com.solarmatch.solarmatch.domain.image.entity.Image.ImageType.LOGO) {
+                                    throw new IllegalArgumentException("로고 이미지 타입이 아닙니다.");
+                                }
+                                // 파트너 ID 연결 (이미지에 파트너 정보 연결)
+                                if (image.getPartner() == null || !image.getPartner().getId().equals(partner.getId())) {
+                                    image.setPartner(partner);
+                                    imageRepository.save(image);
+                                    log.info("관리자: 로고 이미지에 파트너 ID 연결 - imageId={}, partnerId={}", 
+                                            image.getId(), partner.getId());
+                                }
+                                partner.setLogoImageId(request.getLogoImageId());
+                                log.info("관리자: 로고 이미지 변경 - partnerId={}, logoImageId={}", 
+                                        partner.getId(), request.getLogoImageId());
+                            },
+                            () -> {
+                                throw new IllegalArgumentException("로고 이미지를 찾을 수 없습니다.");
+                            }
+                    );
         }
         
         // 저장 (User와 Partner 모두 저장)
