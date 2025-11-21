@@ -124,6 +124,9 @@ public class UserAdminListResponse {
 
         @Schema(description = "탈퇴일 (유저 탈퇴일)", example = "2024-02-15T10:30:00")
         private LocalDateTime userDeletedAt;
+
+        @Schema(description = "승인일 (파트너 승인 날짜)", example = "2024-01-20T14:30:00")
+        private LocalDateTime approvedAt;
     }
 
     /**
@@ -172,6 +175,7 @@ public class UserAdminListResponse {
                 .createdAt(partner.getCreatedAt())
                 .userCreatedAt(partner.getUser().getCreatedAt())
                 .userDeletedAt(partner.getUser().getDeletedAt())
+                .approvedAt(partner.getApprovedAt())
                 .build();
 
         return UserAdminListResponse.builder()

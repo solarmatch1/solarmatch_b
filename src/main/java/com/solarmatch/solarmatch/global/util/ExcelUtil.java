@@ -54,6 +54,7 @@ public class ExcelUtil {
                 createHeaderCell(headerRow, colNum++, "계정 활성화 여부", headerStyle);
                 createHeaderCell(headerRow, colNum++, "가입일", headerStyle);
                 createHeaderCell(headerRow, colNum++, "신청일", headerStyle);
+                createHeaderCell(headerRow, colNum++, "승인일", headerStyle);
                 createHeaderCell(headerRow, colNum++, "탈퇴일", headerStyle);
 
                 // 데이터 행 생성
@@ -78,6 +79,7 @@ public class ExcelUtil {
                         createDataCell(row, colNum++, user.getPartnerInfo().getIsActive() != null ? (user.getPartnerInfo().getIsActive() ? "활성" : "비활성") : "", dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getUserCreatedAt() != null ? user.getPartnerInfo().getUserCreatedAt().format(DATE_FORMATTER) : "", dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getCreatedAt() != null ? user.getPartnerInfo().getCreatedAt().format(DATE_FORMATTER) : "", dataStyle);
+                        createDataCell(row, colNum++, user.getPartnerInfo().getApprovedAt() != null ? user.getPartnerInfo().getApprovedAt().format(DATE_FORMATTER) : "", dataStyle);
                         createDataCell(row, colNum++, user.getPartnerInfo().getUserDeletedAt() != null ? user.getPartnerInfo().getUserDeletedAt().format(DATE_FORMATTER) : "", dataStyle);
                     }
                 }
