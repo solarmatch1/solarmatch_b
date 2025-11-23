@@ -78,6 +78,9 @@ jobs:
               -e AWS_S3_REGION=${{ secrets.AWS_S3_REGION }} \
               -e AWS_S3_BUCKET_NAME=${{ secrets.AWS_S3_BUCKET_NAME }} \
               -e AWS_S3_BASE_URL=${{ secrets.AWS_S3_BASE_URL }} \
+              -e KAKAO_CLIENT_ID=${{ secrets.KAKAO_CLIENT_ID }} \
+              -e KAKAO_CLIENT_SECRET=${{ secrets.KAKAO_CLIENT_SECRET }} \
+              -e KAKAO_REDIRECT_URI=${{ secrets.KAKAO_REDIRECT_URI }} \
               ${{ secrets.DOCKER_IMAGE_NAME }}
 
             # 컨테이너 상태 확인
