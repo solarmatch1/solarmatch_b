@@ -105,7 +105,7 @@ public class AuthService {
         }
         
         // 5. 전화번호 인증 여부 확인
-        String phoneNumber = request.getPhone();
+        String phoneNumber = normalizePhoneNumber(request.getPhone());
         
         // 최신 인증 레코드 조회 (이력이 여러 개일 수 있으므로 최신 것만)
         var phoneVerification = smsVerificationRepository.findTopByPhoneNumberOrderByCreatedAtDesc(phoneNumber);
@@ -682,30 +682,80 @@ public class AuthService {
             log.info("카카오 이메일 인증 레코드 생성: email={}, isVerified=true", email);
         }
         
+        String normalizedPhone = null;
         if (phone != null && !phone.isEmpty()) {
-            // 전화번호 인증 레코드 생성 (인증 완료 상태)
-            // 주의: expiresAt을 충분히 길게 설정 (회원가입 API는 createdAt + 10분을 체크)
-            SmsVerification smsVerification = SmsVerification.builder()
-                .phoneNumber(phone)
-                .code("KAKAO")  // 카카오 인증 표시 (6자 이내)
-                .isVerified(true)
-                .createdAt(now)
-                .expiresAt(now.plusMinutes(30))  // 30분 후 만료 (충분한 시간 확보)
-                .build();
-            smsVerificationRepository.save(smsVerification);
-            log.info("카카오 전화번호 인증 레코드 생성: phone={}, isVerified=true", phone);
+            // 전화번호 정규화 (카카오에서 받은 형식을 통일된 형식으로 변환)
+            try {
+                normalizedPhone = normalizePhoneNumber(phone);
+                
+                // 전화번호 인증 레코드 생성 (인증 완료 상태, 정규화된 형식으로 저장)
+                // 주의: expiresAt을 충분히 길게 설정 (회원가입 API는 createdAt + 10분을 체크)
+                SmsVerification smsVerification = SmsVerification.builder()
+                    .phoneNumber(normalizedPhone)  // 정규화된 형식으로 저장
+                    .code("KAKAO")  // 카카오 인증 표시 (6자 이내)
+                    .isVerified(true)
+                    .createdAt(now)
+                    .expiresAt(now.plusMinutes(30))  // 30분 후 만료 (충분한 시간 확보)
+                    .build();
+                smsVerificationRepository.save(smsVerification);
+                log.info("카카오 전화번호 인증 레코드 생성: original={}, normalized={}, isVerified=true", phone, normalizedPhone);
+            } catch (IllegalArgumentException e) {
+                log.warn("카카오 전화번호 정규화 실패: phone={}, error={}", phone, e.getMessage());
+                // 정규화 실패해도 회원가입은 진행 (전화번호만 인증되지 않은 상태)
+            }
         }
         
-        log.info("카카오 회원가입 정보 반환: socialId={}, email={}, name={}, phone={}", socialId, email, name, phone);
+        log.info("카카오 회원가입 정보 반환: socialId={}, email={}, name={}, phone={}", socialId, email, name, normalizedPhone);
         
         return KakaoSignupInfoResponse.builder()
             .socialId(socialId)  // 회원가입 시 필수
             .email(email)
-            .phone(phone)
+            .phone(normalizedPhone != null ? normalizedPhone : phone)  // 정규화된 전화번호 또는 원본
             .name(name != null ? name : "카카오사용자")
             .emailVerified(email != null && !email.isEmpty())
-            .phoneVerified(phone != null && !phone.isEmpty())
+            .phoneVerified(normalizedPhone != null && !normalizedPhone.isEmpty())
             .build();
+    }
+    
+    /**
+     * 전화번호 정규화 (010 형식으로 통일)
+     * 모든 전화번호를 010XXXXXXXX 형식으로 변환
+     * 예: 01062795026 -> 01062795026
+     * 예: 010-6279-5026 -> 01062795026
+     * 예: +82 10-6233-0878 -> 01062330878
+     * 예: +821062795026 -> 01062795026
+     */
+    private String normalizePhoneNumber(String phoneNumber) {
+        if (phoneNumber == null || phoneNumber.isEmpty()) {
+            throw new IllegalArgumentException("전화번호를 입력해주세요.");
+        }
+        
+        // 공백과 하이픈 제거
+        String cleaned = phoneNumber.replaceAll("[\\s-]", "");
+        
+        // 이미 국제 형식인 경우 (+82로 시작)
+        if (cleaned.startsWith("+82")) {
+            // +82 제거
+            String withoutCountryCode = cleaned.substring(3);
+            // +82 뒤에 0이 있으면 그대로, 없으면 0 추가
+            if (withoutCountryCode.startsWith("10") || withoutCountryCode.startsWith("11") || 
+                withoutCountryCode.startsWith("16") || withoutCountryCode.startsWith("17") ||
+                withoutCountryCode.startsWith("18") || withoutCountryCode.startsWith("19")) {
+                return "0" + withoutCountryCode;
+            }
+            // 이미 0으로 시작하면 그대로
+            if (withoutCountryCode.startsWith("0")) {
+                return withoutCountryCode;
+            }
+        }
+        
+        // 한국 전화번호 형식 (010, 011, 016, 017, 018, 019로 시작)
+        if (cleaned.matches("^01[0-9]\\d{7,8}$")) {
+            return cleaned;
+        }
+        
+        throw new IllegalArgumentException(
+            "유효하지 않은 전화번호 형식입니다. (010XXXXXXXX 또는 +8210XXXXXXXX 형식으로 입력해주세요)");
     }
     
     /**
