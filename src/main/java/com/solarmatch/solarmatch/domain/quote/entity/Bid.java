@@ -58,6 +58,13 @@ public class Bid {
     private Status status = Status.PENDING;
 
     /**
+     * 활성화 여부
+     */
+    @Column(name = "is_active", nullable = false)
+    @Builder.Default
+    private Boolean isActive = true;
+
+    /**
      * 생성일
      */
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -90,7 +97,16 @@ public class Bid {
      * 삭제 처리 (소프트 삭제)
      */
     public void delete() {
+        this.isActive = false;
         this.deletedAt = LocalDateTime.now();
+    }
+
+    /**
+     * 복구 처리
+     */
+    public void restore() {
+        this.isActive = true;
+        this.deletedAt = null;
     }
 
     /**

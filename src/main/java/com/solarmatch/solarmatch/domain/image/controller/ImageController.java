@@ -97,22 +97,38 @@ public class ImageController {
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
         summary = "일반 이미지 업로드",
-        description = "이미지를 S3에 업로드하고 URL을 반환합니다.\n\n" +
+        description = "이미지를 S3에 업로드하고 이미지 ID를 반환합니다.\n\n" +
                       "**지원 형식:**\n" +
                       "- jpg, jpeg, png, gif, webp\n" +
                       "- 최대 크기: 5MB\n\n" +
                       "**파라미터:**\n" +
-                      "- file: 업로드할 이미지 파일\n" +
-                      "- folder: 저장할 폴더 경로 (선택사항, 기본값: 'images')"
+                      "- file: 업로드할 이미지 파일 (필수)\n" +
+                      "- type: 이미지 타입 (필수) - LOGO, CASE_STUDY, QUOTE, OTHER\n\n" +
+                      "**타입별 폴더 자동 설정:**\n" +
+                      "- LOGO: partners/logo/{userId} (파트너 폴더 안, 사용자별)\n" +
+                      "- CASE_STUDY: partners/case-study/{partnerId} (파트너 폴더 안, 파트너별)\n" +
+                      "- QUOTE: quotes/{userId} (사용자별 폴더)\n" +
+                      "- OTHER: images\n\n" +
+                      "**응답:**\n" +
+                      "- 업로드된 이미지의 ID (견적 사진인 경우 이 ID를 `imageIds` 배열에 추가)"
     )
-    public ResponseEntity<ApiResponse<String>> uploadImage(
+    public ResponseEntity<ApiResponse<Integer>> uploadImage(
             @Parameter(
                 description = "업로드할 이미지 파일",
                 required = true
             )
             @RequestParam("file") MultipartFile file,
-            @Parameter(description = "저장할 폴더 경로", example = "images")
-            @RequestParam(value = "folder", required = false, defaultValue = "images") String folder) {
+            @Parameter(
+                description = "이미지 타입",
+                example = "QUOTE",
+                required = true,
+                schema = @io.swagger.v3.oas.annotations.media.Schema(
+                    type = "string",
+                    allowableValues = {"LOGO", "CASE_STUDY", "QUOTE", "OTHER"}
+                )
+            )
+            @RequestParam("type") String imageTypeStr,
+            @Parameter(hidden = true) @RequestHeader(value = "Authorization", required = false) String authHeader) {
         
         // 파일 검증
         if (file.isEmpty()) {
@@ -121,24 +137,51 @@ public class ImageController {
                     .body(ApiResponse.error("파일이 비어있습니다. 유효한 이미지 파일을 업로드해주세요."));
         }
         
-        log.info("이미지 업로드 요청: filename={}, folder={}, size={}", 
-                file.getOriginalFilename(), folder, file.getSize());
+        // 이미지 타입 검증 및 변환
+        Image.ImageType imageType;
+        try {
+            imageType = Image.ImageType.valueOf(imageTypeStr.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            log.warn("유효하지 않은 이미지 타입: {}", imageTypeStr);
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("유효하지 않은 이미지 타입입니다. (LOGO, CASE_STUDY, QUOTE, OTHER 중 하나를 선택해주세요)"));
+        }
+        
+        log.info("이미지 업로드 요청: filename={}, type={}, size={}", 
+                file.getOriginalFilename(), imageType, file.getSize());
         
         try {
-            String imageUrl = imageService.uploadImage(file, folder);
+            // Bearer 토큰에서 사용자 ID 추출 (선택적)
+            Integer userId = null;
+            if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                try {
+                    String token = authHeader.replace("Bearer ", "");
+                    userId = jwtUtil.getUserIdFromToken(token);
+                    log.debug("이미지 업로드 - userId 추출 성공: {}", userId);
+                } catch (Exception e) {
+                    // 토큰 파싱 실패는 무시 (선택적 인증)
+                    log.debug("토큰 파싱 실패 (선택적): {}", e.getMessage());
+                }
+            }
+            
+            // 이미지 업로드 및 저장 (타입에 따라 폴더 자동 설정)
+            Image image = imageService.uploadAndSaveImageByType(file, imageType, userId);
+            
+            log.info("이미지 업로드 성공 - imageId: {}, type: {}, userId: {}", image.getId(), imageType, userId);
             return ResponseEntity.ok(
-                ApiResponse.success("이미지가 업로드되었습니다.", imageUrl)
+                ApiResponse.success("이미지가 업로드되었습니다.", image.getId())
             );
             
         } catch (IllegalArgumentException e) {
-            log.error("이미지 업로드 실패 (검증 오류): {}", e.getMessage());
+            log.error("이미지 업로드 실패 (검증 오류): {}", e.getMessage(), e);
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(e.getMessage()));
             
         } catch (Exception e) {
             log.error("이미지 업로드 중 오류 발생: {}", e.getMessage(), e);
+            e.printStackTrace(); // 스택 트레이스 출력
             return ResponseEntity.internalServerError()
-                    .body(ApiResponse.error("이미지 업로드 중 오류가 발생했습니다."));
+                    .body(ApiResponse.error("이미지 업로드 중 오류가 발생했습니다: " + e.getMessage()));
         }
     }
     

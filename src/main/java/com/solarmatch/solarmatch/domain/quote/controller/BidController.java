@@ -43,7 +43,7 @@ public class BidController {
                           "- 중복 입찰 불가"
     )
     public ResponseEntity<ApiResponse<BidResponse>> createBid(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Parameter(description = "견적 ID", example = "1")
             @PathVariable Integer quoteId,
             @Valid @RequestBody BidRequest request) {
@@ -97,7 +97,7 @@ public class BidController {
             description = "내가 한 입찰 목록을 조회합니다."
     )
     public ResponseEntity<ApiResponse<List<BidResponse>>> getMyBids(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader) {
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader) {
         try {
             String token = authHeader.replace("Bearer ", "");
             Integer userId = jwtUtil.getUserIdFromToken(token);

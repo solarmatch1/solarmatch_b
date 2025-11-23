@@ -13,29 +13,29 @@ import java.util.Optional;
 public interface BidRepository extends JpaRepository<Bid, Integer> {
 
     /**
-     * 삭제되지 않은 입찰 조회
+     * 삭제되지 않은 활성 입찰 조회
      */
-    Optional<Bid> findByIdAndDeletedAtIsNull(Integer id);
+    Optional<Bid> findByIdAndIsActiveTrueAndDeletedAtIsNull(Integer id);
 
     /**
      * 견적별 입찰 목록 조회
      */
-    List<Bid> findByQuoteIdAndDeletedAtIsNullOrderByCreatedAtAsc(Integer quoteId);
+    List<Bid> findByQuoteIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(Integer quoteId);
 
     /**
      * 파트너별 입찰 목록 조회
      */
-    List<Bid> findByPartnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(Integer partnerId);
+    List<Bid> findByPartnerIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtDesc(Integer partnerId);
 
     /**
      * 견적과 파트너로 입찰 조회 (중복 체크용)
      */
-    Optional<Bid> findByQuoteIdAndPartnerIdAndDeletedAtIsNull(Integer quoteId, Integer partnerId);
+    Optional<Bid> findByQuoteIdAndPartnerIdAndIsActiveTrueAndDeletedAtIsNull(Integer quoteId, Integer partnerId);
 
     /**
      * 견적별 입찰 개수 조회
      */
-    @Query("SELECT COUNT(b) FROM Bid b WHERE b.quote.id = :quoteId AND b.deletedAt IS NULL")
+    @Query("SELECT COUNT(b) FROM Bid b WHERE b.quote.id = :quoteId AND b.isActive = true AND b.deletedAt IS NULL")
     long countByQuoteId(@Param("quoteId") Integer quoteId);
 }
 

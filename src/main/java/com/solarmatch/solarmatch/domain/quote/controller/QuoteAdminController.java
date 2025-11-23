@@ -44,7 +44,7 @@ public class QuoteAdminController {
                           "- `size`: 페이지 크기 (기본값: 10)"
     )
     public ResponseEntity<ApiResponse<PageResponse<QuoteResponse>>> getQuotes(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Parameter(description = "설치 방식 필터", example = "roof")
             @RequestParam(required = false) String installationType,
             @Parameter(description = "구조 타입 필터", example = "residential-solar")
@@ -89,7 +89,7 @@ public class QuoteAdminController {
             description = "관리자가 견적 상세 정보를 조회합니다."
     )
     public ResponseEntity<ApiResponse<QuoteResponse>> getQuote(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Parameter(description = "견적 ID", example = "1")
             @PathVariable Integer quoteId) {
         try {
@@ -124,7 +124,7 @@ public class QuoteAdminController {
                           "- `CANCELLED`: 취소"
     )
     public ResponseEntity<ApiResponse<QuoteResponse>> updateQuote(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Parameter(description = "견적 ID", example = "1")
             @PathVariable Integer quoteId,
             @Valid @RequestBody QuoteUpdateRequest request) {
@@ -152,7 +152,7 @@ public class QuoteAdminController {
             description = "관리자가 견적을 삭제합니다."
     )
     public ResponseEntity<ApiResponse<Void>> deleteQuote(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Parameter(description = "견적 ID", example = "1")
             @PathVariable Integer quoteId) {
         try {

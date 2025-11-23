@@ -39,7 +39,7 @@ public class BidService {
         log.info("입찰 생성 요청 - partnerId: {}, quoteId: {}", partnerId, quoteId);
 
         // 견적 조회
-        Quote quote = quoteRepository.findByIdAndDeletedAtIsNull(quoteId)
+        Quote quote = quoteRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(quoteId)
                 .orElseThrow(() -> new IllegalArgumentException("견적을 찾을 수 없습니다."));
 
         // 마감 여부 확인
@@ -57,7 +57,7 @@ public class BidService {
         }
 
         // 중복 입찰 확인
-        bidRepository.findByQuoteIdAndPartnerIdAndDeletedAtIsNull(quoteId, partnerId)
+        bidRepository.findByQuoteIdAndPartnerIdAndIsActiveTrueAndDeletedAtIsNull(quoteId, partnerId)
                 .ifPresent(bid -> {
                     throw new IllegalArgumentException("이미 입찰한 견적입니다.");
                 });
@@ -84,7 +84,7 @@ public class BidService {
      * 견적별 입찰 목록 조회
      */
     public List<BidResponse> getBidsByQuote(Integer quoteId) {
-        List<Bid> bids = bidRepository.findByQuoteIdAndDeletedAtIsNullOrderByCreatedAtAsc(quoteId);
+        List<Bid> bids = bidRepository.findByQuoteIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(quoteId);
 
         return bids.stream()
                 .map(bid -> {
@@ -98,7 +98,7 @@ public class BidService {
      * 파트너별 입찰 목록 조회
      */
     public List<BidResponse> getBidsByPartner(Integer partnerId) {
-        List<Bid> bids = bidRepository.findByPartnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(partnerId);
+        List<Bid> bids = bidRepository.findByPartnerIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtDesc(partnerId);
 
         return bids.stream()
                 .map(bid -> {

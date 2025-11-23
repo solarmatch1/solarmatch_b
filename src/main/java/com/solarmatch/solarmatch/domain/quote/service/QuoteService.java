@@ -61,6 +61,7 @@ public class QuoteService {
         }
 
         // 견적 생성
+        LocalDateTime now = LocalDateTime.now();
         Quote quote = Quote.builder()
                 .user(user)
                 .installationType(installationType)
@@ -73,7 +74,8 @@ public class QuoteService {
                 .otherRequests(request.getOtherRequests())
                 .imageIds(request.getImageIds() != null ? request.getImageIds() : new ArrayList<>())
                 .deadlineHours(24) // 기본값 24시간
-                .bidStartDate(LocalDateTime.now())
+                .bidStartDate(now)
+                .deadlineDate(now.plusHours(24)) // 마감일 미리 계산
                 .status(Quote.Status.BID_WAITING)
                 .build();
 
@@ -93,7 +95,7 @@ public class QuoteService {
      * 견적 상세 조회
      */
     public QuoteResponse getQuote(Integer quoteId) {
-        Quote quote = quoteRepository.findByIdAndDeletedAtIsNull(quoteId)
+        Quote quote = quoteRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(quoteId)
                 .orElseThrow(() -> new IllegalArgumentException("견적을 찾을 수 없습니다."));
 
         // 이미지 URL 조회
@@ -109,7 +111,7 @@ public class QuoteService {
      * 견적 목록 조회 (사용자용 - 내 신청)
      */
     public Page<QuoteResponse> getMyQuotes(Integer userId, Pageable pageable) {
-        Page<Quote> quotes = quoteRepository.findByUserIdAndDeletedAtIsNullOrderByBidStartDateDesc(userId, pageable);
+        Page<Quote> quotes = quoteRepository.findByUserIdAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(userId, pageable);
         return quotes.map(quote -> {
             List<String> imageUrls = getImageUrls(quote.getImageIds());
             Long bidCount = bidRepository.countByQuoteId(quote.getId());
@@ -131,14 +133,14 @@ public class QuoteService {
 
         // 내 신청만 보기
         if (Boolean.TRUE.equals(myApplication) && userId != null) {
-            quotes = quoteRepository.findByUserIdAndDeletedAtIsNullOrderByBidStartDateDesc(userId, pageable);
+            quotes = quoteRepository.findByUserIdAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(userId, pageable);
         }
         // 설치 방식과 구조 타입 모두 지정
         else if (installationType != null && structureType != null) {
             Quote.InstallationType instType = convertInstallationType(installationType);
             Quote.StructureType structType = convertStructureType(structureType);
             if (instType != null && structType != null) {
-                quotes = quoteRepository.findByInstallationTypeAndStructureTypeAndDeletedAtIsNullOrderByBidStartDateDesc(
+                quotes = quoteRepository.findByInstallationTypeAndStructureTypeAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(
                         instType, structType, pageable);
             } else {
                 quotes = quoteRepository.findAll(pageable);
@@ -148,7 +150,7 @@ public class QuoteService {
         else if (installationType != null) {
             Quote.InstallationType instType = convertInstallationType(installationType);
             if (instType != null) {
-                quotes = quoteRepository.findByInstallationTypeAndDeletedAtIsNullOrderByBidStartDateDesc(instType, pageable);
+                quotes = quoteRepository.findByInstallationTypeAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(instType, pageable);
             } else {
                 quotes = quoteRepository.findAll(pageable);
             }
@@ -157,7 +159,7 @@ public class QuoteService {
         else if (structureType != null) {
             Quote.StructureType structType = convertStructureType(structureType);
             if (structType != null) {
-                quotes = quoteRepository.findByStructureTypeAndDeletedAtIsNullOrderByBidStartDateDesc(structType, pageable);
+                quotes = quoteRepository.findByStructureTypeAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(structType, pageable);
             } else {
                 quotes = quoteRepository.findAll(pageable);
             }
@@ -182,7 +184,7 @@ public class QuoteService {
         log.info("견적 수정 요청 - quoteId: {}, deadlineHours: {}, status: {}",
                 quoteId, request.getDeadlineHours(), request.getStatus());
 
-        Quote quote = quoteRepository.findByIdAndDeletedAtIsNull(quoteId)
+        Quote quote = quoteRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(quoteId)
                 .orElseThrow(() -> new IllegalArgumentException("견적을 찾을 수 없습니다."));
 
         // 마감 시간 변경
@@ -218,7 +220,7 @@ public class QuoteService {
      */
     @Transactional
     public void deleteQuote(Integer quoteId) {
-        Quote quote = quoteRepository.findByIdAndDeletedAtIsNull(quoteId)
+        Quote quote = quoteRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(quoteId)
                 .orElseThrow(() -> new IllegalArgumentException("견적을 찾을 수 없습니다."));
 
         quote.delete();

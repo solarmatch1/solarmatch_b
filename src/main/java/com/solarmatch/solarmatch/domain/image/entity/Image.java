@@ -128,6 +128,7 @@ public class Image {
     public enum ImageType {
         LOGO,           // 로고
         CASE_STUDY,     // 시공사례
+        QUOTE,          // 견적 사진
         OTHER           // 기타
     }
 

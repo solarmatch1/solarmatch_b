@@ -4,6 +4,7 @@ import com.solarmatch.solarmatch.domain.auth.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -57,26 +58,26 @@ public class Quote {
     /**
      * 상세 주소
      */
-    @Column(name = "detail_address", length = 255)
+    @Column(name = "detail_address", nullable = false, length = 255)
     private String detailAddress;
 
     /**
-     * 현재 한전 용량 (kw)
+     * 현재 한전 용량 (kw) - 필수, 소수점 3자리
      */
-    @Column(name = "current_capacity")
-    private Double currentCapacity;
+    @Column(name = "current_capacity", nullable = false, precision = 10, scale = 3)
+    private BigDecimal currentCapacity;
 
     /**
-     * 설치 예정 용량 (kw) - 필수
+     * 설치 예정 용량 (kw) - 필수, 소수점 3자리
      */
-    @Column(name = "planned_capacity", nullable = false)
-    private Double plannedCapacity;
+    @Column(name = "planned_capacity", nullable = false, precision = 10, scale = 3)
+    private BigDecimal plannedCapacity;
 
     /**
-     * 월평균 사용량 (kw) - 선택적
+     * 월평균 사용량 (kw) - 선택적, 소수점 3자리
      */
-    @Column(name = "monthly_average_usage")
-    private Double monthlyAverageUsage;
+    @Column(name = "monthly_average_usage", precision = 10, scale = 3)
+    private BigDecimal monthlyAverageUsage;
 
     /**
      * 기타 요청사항
@@ -118,6 +119,13 @@ public class Quote {
     @Column(nullable = false)
     @Builder.Default
     private Status status = Status.BID_WAITING;
+
+    /**
+     * 활성화 여부
+     */
+    @Column(name = "is_active", nullable = false)
+    @Builder.Default
+    private Boolean isActive = true;
 
     /**
      * 생성일
@@ -195,7 +203,16 @@ public class Quote {
      * 삭제 처리 (소프트 삭제)
      */
     public void delete() {
+        this.isActive = false;
         this.deletedAt = LocalDateTime.now();
+    }
+
+    /**
+     * 복구 처리
+     */
+    public void restore() {
+        this.isActive = true;
+        this.deletedAt = null;
     }
 
     /**

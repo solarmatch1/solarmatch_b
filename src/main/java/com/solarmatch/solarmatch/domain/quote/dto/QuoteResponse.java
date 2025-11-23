@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -43,16 +44,16 @@ public class QuoteResponse {
     @Schema(description = "상세 주소", example = "123번지 456호")
     private String detailAddress;
 
-    @Schema(description = "현재 한전 용량 (kw)", example = "99.76")
-    private Double currentCapacity;
+    @Schema(description = "현재 한전 용량 (kw, 소수점 3자리)", example = "99.760")
+    private BigDecimal currentCapacity;
 
-    @Schema(description = "설치 예정 용량 (kw)", example = "3.0")
-    private Double plannedCapacity;
+    @Schema(description = "설치 예정 용량 (kw, 소수점 3자리)", example = "3.000")
+    private BigDecimal plannedCapacity;
 
-    @Schema(description = "월평균 사용량 (kw)", example = "200.5")
-    private Double monthlyAverageUsage;
+    @Schema(description = "월평균 사용량 (kw, 소수점 3자리)", example = "200.500")
+    private BigDecimal monthlyAverageUsage;
 
-    @Schema(description = "기타 요청사항", example = "단독주택, 기와 지붕")
+    @Schema(description = "기타 요청사항", example = "단독주택, 기와 지붕입니다. 남향으로 설치 부탁드립니다.")
     private String otherRequests;
 
     @Schema(description = "첨부 이미지 URL 목록")

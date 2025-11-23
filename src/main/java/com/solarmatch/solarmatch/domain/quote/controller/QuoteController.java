@@ -54,7 +54,7 @@ public class QuoteController {
                           "- 이미지 ID는 이미지 업로드 API로 먼저 업로드 후 받은 ID를 사용"
     )
     public ResponseEntity<ApiResponse<QuoteResponse>> createQuote(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Valid @RequestBody QuoteRequest request) {
         try {
             String token = authHeader.replace("Bearer ", "");
@@ -66,8 +66,9 @@ public class QuoteController {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
             log.error("견적 생성 중 오류 발생: {}", e.getMessage(), e);
+            e.printStackTrace(); // 스택 트레이스 출력
             return ResponseEntity.internalServerError()
-                    .body(ApiResponse.error("견적 요청 처리 중 오류가 발생했습니다."));
+                    .body(ApiResponse.error("견적 요청 처리 중 오류가 발생했습니다: " + e.getMessage()));
         }
     }
 
@@ -111,7 +112,7 @@ public class QuoteController {
                           "- `size`: 페이지 크기 (기본값: 10)"
     )
     public ResponseEntity<ApiResponse<PageResponse<QuoteResponse>>> getQuotes(
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
             @Parameter(description = "설치 방식 필터", example = "roof")
             @RequestParam(required = false) String installationType,
             @Parameter(description = "구조 타입 필터", example = "residential-solar")
@@ -160,7 +161,7 @@ public class QuoteController {
             description = "내가 요청한 견적 목록을 조회합니다."
     )
     public ResponseEntity<ApiResponse<PageResponse<QuoteResponse>>> getMyQuotes(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Parameter(description = "페이지 번호 (0부터 시작)", example = "0")
             @RequestParam(required = false, defaultValue = "0") Integer page,
             @Parameter(description = "페이지 크기", example = "10")
@@ -199,7 +200,7 @@ public class QuoteController {
             description = "내가 요청한 견적을 삭제합니다."
     )
     public ResponseEntity<ApiResponse<Void>> deleteQuote(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Parameter(description = "견적 ID", example = "1")
             @PathVariable Integer quoteId) {
         try {

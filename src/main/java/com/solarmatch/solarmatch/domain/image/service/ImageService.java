@@ -183,10 +183,78 @@ public class ImageService {
     }
 
     /**
+     * 이미지 타입에 따른 폴더 경로 반환
+     * @param imageType 이미지 타입
+     * @param userId 사용자 ID (로고, 견적 이미지인 경우 사용자별 폴더 생성)
+     * @param partnerId 파트너 ID (시공사례인 경우 파트너별 폴더 생성)
+     * @return S3 폴더 경로
+     */
+    private String getFolderByImageType(Image.ImageType imageType, Integer userId, Integer partnerId) {
+        return switch (imageType) {
+            case LOGO -> {
+                // 로고는 파트너 폴더 안에 사용자별로 폴더 분리 (파트너 신청 시점에 userId를 알 수 있음)
+                if (userId != null) {
+                    yield "partners/logo/" + userId;
+                } else {
+                    yield "partners/logo"; // userId가 없으면 기본 폴더
+                }
+            }
+            case CASE_STUDY -> {
+                // 시공사례는 파트너 폴더 안에 파트너별로 폴더 분리 (파트너 승인 후만 업로드 가능)
+                if (partnerId != null) {
+                    yield "partners/case-study/" + partnerId;
+                } else if (userId != null) {
+                    // partnerId가 없으면 userId로 (파트너 승인 전 업로드 시나리오 대비)
+                    yield "partners/case-study/" + userId;
+                } else {
+                    yield "partners/case-study"; // 둘 다 없으면 기본 폴더
+                }
+            }
+            case QUOTE -> {
+                // 견적 이미지는 사용자별로 폴더 분리
+                if (userId != null) {
+                    yield "quotes/" + userId;
+                } else {
+                    yield "quotes/images"; // userId가 없으면 기본 폴더
+                }
+            }
+            case OTHER -> "images";
+        };
+    }
+
+    /**
+     * 이미지 타입에 따라 폴더를 자동 설정하여 업로드 및 저장
+     * @param file 업로드할 이미지 파일
+     * @param imageType 이미지 타입 (LOGO, CASE_STUDY, QUOTE, OTHER)
+     * @param uploadedBy 업로드한 사용자 ID
+     * @param partnerId 파트너 ID (시공사례인 경우, 선택적)
+     * @return 저장된 Image 엔티티
+     */
+    @Transactional
+    public Image uploadAndSaveImageByType(MultipartFile file, Image.ImageType imageType, Integer uploadedBy, Integer partnerId) {
+        // 타입, 사용자 ID, 파트너 ID에 따라 폴더 자동 설정
+        String folder = getFolderByImageType(imageType, uploadedBy, partnerId);
+        
+        return uploadAndSaveImage(file, folder, imageType, partnerId, uploadedBy);
+    }
+
+    /**
+     * 이미지 타입에 따라 폴더를 자동 설정하여 업로드 및 저장 (partnerId 없이)
+     * @param file 업로드할 이미지 파일
+     * @param imageType 이미지 타입 (LOGO, CASE_STUDY, QUOTE, OTHER)
+     * @param uploadedBy 업로드한 사용자 ID
+     * @return 저장된 Image 엔티티
+     */
+    @Transactional
+    public Image uploadAndSaveImageByType(MultipartFile file, Image.ImageType imageType, Integer uploadedBy) {
+        return uploadAndSaveImageByType(file, imageType, uploadedBy, null);
+    }
+
+    /**
      * 이미지를 S3에 업로드하고 Image 엔티티를 저장
      * @param file 업로드할 이미지 파일
      * @param folder S3 폴더 경로 (예: "partners/logo", "users/profile")
-     * @param imageType 이미지 타입 (LOGO, CASE_STUDY, OTHER)
+     * @param imageType 이미지 타입 (LOGO, CASE_STUDY, QUOTE, OTHER)
      * @param partnerId 파트너 ID (로고 또는 시공사례인 경우)
      * @param uploadedBy 업로드한 사용자 ID
      * @return 저장된 Image 엔티티
@@ -217,7 +285,7 @@ public class ImageService {
 
         Image savedImage = imageRepository.save(image);
 
-        log.info("이미지 저장 완료: id={}, url={}, type={}", savedImage.getId(), imageUrl, imageType);
+        log.info("이미지 저장 완료: id={}, url={}, type={}, folder={}", savedImage.getId(), imageUrl, imageType, folder);
         return savedImage;
     }
 }

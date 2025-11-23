@@ -15,31 +15,31 @@ import java.util.Optional;
 public interface QuoteRepository extends JpaRepository<Quote, Integer> {
 
     /**
-     * 삭제되지 않은 견적 조회
+     * 삭제되지 않은 활성 견적 조회
      */
-    Optional<Quote> findByIdAndDeletedAtIsNull(Integer id);
+    Optional<Quote> findByIdAndIsActiveTrueAndDeletedAtIsNull(Integer id);
 
     /**
-     * 사용자별 견적 목록 조회 (삭제되지 않은 것만)
+     * 사용자별 견적 목록 조회 (활성화되고 삭제되지 않은 것만)
      */
-    Page<Quote> findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(Integer userId, Pageable pageable);
+    Page<Quote> findByUserIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtDesc(Integer userId, Pageable pageable);
 
     /**
      * 설치 방식별 견적 목록 조회
      */
-    Page<Quote> findByInstallationTypeAndDeletedAtIsNullOrderByBidStartDateDesc(
+    Page<Quote> findByInstallationTypeAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(
             Quote.InstallationType installationType, Pageable pageable);
 
     /**
      * 구조 타입별 견적 목록 조회
      */
-    Page<Quote> findByStructureTypeAndDeletedAtIsNullOrderByBidStartDateDesc(
+    Page<Quote> findByStructureTypeAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(
             Quote.StructureType structureType, Pageable pageable);
 
     /**
      * 설치 방식과 구조 타입으로 견적 목록 조회
      */
-    Page<Quote> findByInstallationTypeAndStructureTypeAndDeletedAtIsNullOrderByBidStartDateDesc(
+    Page<Quote> findByInstallationTypeAndStructureTypeAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(
             Quote.InstallationType installationType,
             Quote.StructureType structureType,
             Pageable pageable);
@@ -47,24 +47,24 @@ public interface QuoteRepository extends JpaRepository<Quote, Integer> {
     /**
      * 사용자별 견적 목록 조회 (내 신청)
      */
-    Page<Quote> findByUserIdAndDeletedAtIsNullOrderByBidStartDateDesc(Integer userId, Pageable pageable);
+    Page<Quote> findByUserIdAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(Integer userId, Pageable pageable);
 
     /**
      * 마감되지 않은 견적 목록 조회
      */
-    @Query("SELECT q FROM Quote q WHERE q.deletedAt IS NULL AND q.deadlineDate > :now ORDER BY q.bidStartDate DESC")
+    @Query("SELECT q FROM Quote q WHERE q.isActive = true AND q.deletedAt IS NULL AND q.deadlineDate > :now ORDER BY q.bidStartDate DESC")
     Page<Quote> findActiveQuotes(@Param("now") LocalDateTime now, Pageable pageable);
 
     /**
      * 마감된 견적 목록 조회
      */
-    @Query("SELECT q FROM Quote q WHERE q.deletedAt IS NULL AND q.deadlineDate <= :now ORDER BY q.bidStartDate DESC")
+    @Query("SELECT q FROM Quote q WHERE q.isActive = true AND q.deletedAt IS NULL AND q.deadlineDate <= :now ORDER BY q.bidStartDate DESC")
     Page<Quote> findExpiredQuotes(@Param("now") LocalDateTime now, Pageable pageable);
 
     /**
      * 상태별 견적 목록 조회
      */
-    Page<Quote> findByStatusAndDeletedAtIsNullOrderByBidStartDateDesc(
+    Page<Quote> findByStatusAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(
             Quote.Status status, Pageable pageable);
 }
 
