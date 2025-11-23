@@ -1,0 +1,106 @@
+package com.solarmatch.solarmatch.domain.quote.entity;
+
+import com.solarmatch.solarmatch.domain.partner.entity.Partner;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.LocalDateTime;
+
+/**
+ * 입찰(Bid) 엔티티
+ * 파트너가 견적에 대해 입찰하는 정보
+ */
+@Entity
+@Table(name = "bids")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Bid {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Integer id;
+
+    /**
+     * 견적 정보
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "quote_id", nullable = false)
+    private Quote quote;
+
+    /**
+     * 입찰한 파트너
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "partner_id", nullable = false)
+    private Partner partner;
+
+    /**
+     * 입찰 가격 (만원 단위)
+     */
+    @Column(name = "bid_price")
+    private Double bidPrice;
+
+    /**
+     * 입찰 메모
+     */
+    @Column(columnDefinition = "TEXT")
+    private String memo;
+
+    /**
+     * 입찰 상태
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private Status status = Status.PENDING;
+
+    /**
+     * 생성일
+     */
+    @Column(name = "created_at", nullable = false, updatable = false)
+    @Builder.Default
+    private LocalDateTime createdAt = LocalDateTime.now();
+
+    /**
+     * 수정일
+     */
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    /**
+     * 삭제일 (소프트 삭제)
+     */
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        createdAt = LocalDateTime.now();
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+
+    /**
+     * 삭제 처리 (소프트 삭제)
+     */
+    public void delete() {
+        this.deletedAt = LocalDateTime.now();
+    }
+
+    /**
+     * 입찰 상태
+     */
+    public enum Status {
+        PENDING,    // 대기 중
+        ACCEPTED,   // 수락됨
+        REJECTED,   // 거절됨
+        CANCELLED   // 취소됨
+    }
+}
+

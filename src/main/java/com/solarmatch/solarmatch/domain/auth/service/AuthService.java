@@ -92,14 +92,29 @@ public class AuthService {
         }
         
         // 4. 이메일 인증 여부 확인
-        // 최신 인증 레코드 조회 (이력이 여러 개일 수 있으므로 최신 것만)
+        // 카카오 회원가입의 경우 인증 레코드가 없으면 자동 생성
+        LocalDateTime now = LocalDateTime.now();
+        int validMinutes = provider == User.Provider.KAKAO ? 30 : 10;
+        
         var emailVerification = emailVerificationRepository.findTopByEmailOrderByCreatedAtDesc(request.getEmail());
-        if (emailVerification.isEmpty() || !emailVerification.get().getIsVerified()) {
+        
+        // 카카오 회원가입이고 인증 레코드가 없으면 자동 생성
+        if (provider == User.Provider.KAKAO && (emailVerification.isEmpty() || !emailVerification.get().getIsVerified())) {
+            EmailVerification newEmailVerification = EmailVerification.builder()
+                .email(request.getEmail())
+                .code("KAKAO")
+                .isVerified(true)
+                .createdAt(now)
+                .expiresAt(now.plusMinutes(30))
+                .build();
+            emailVerificationRepository.save(newEmailVerification);
+            emailVerification = Optional.of(newEmailVerification);
+            log.info("카카오 회원가입: 이메일 인증 레코드 자동 생성 - email={}", request.getEmail());
+        } else if (emailVerification.isEmpty() || !emailVerification.get().getIsVerified()) {
             throw new IllegalArgumentException("이메일 인증이 완료되지 않았습니다.");
         }
         
         // 인증 유효 기간 확인 (카카오는 30분, 로컬은 10분)
-        int validMinutes = provider == User.Provider.KAKAO ? 30 : 10;
         if (emailVerification.get().getCreatedAt().plusMinutes(validMinutes).isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("이메일 인증이 만료되었습니다. 다시 인증해주세요.");
         }
@@ -109,7 +124,20 @@ public class AuthService {
         
         // 최신 인증 레코드 조회 (이력이 여러 개일 수 있으므로 최신 것만)
         var phoneVerification = smsVerificationRepository.findTopByPhoneNumberOrderByCreatedAtDesc(phoneNumber);
-        if (phoneVerification.isEmpty() || !phoneVerification.get().getIsVerified()) {
+        
+        // 카카오 회원가입이고 인증 레코드가 없으면 자동 생성
+        if (provider == User.Provider.KAKAO && (phoneVerification.isEmpty() || !phoneVerification.get().getIsVerified())) {
+            SmsVerification newPhoneVerification = SmsVerification.builder()
+                .phoneNumber(phoneNumber)
+                .code("KAKAO")
+                .isVerified(true)
+                .createdAt(now)
+                .expiresAt(now.plusMinutes(30))
+                .build();
+            smsVerificationRepository.save(newPhoneVerification);
+            phoneVerification = Optional.of(newPhoneVerification);
+            log.info("카카오 회원가입: 전화번호 인증 레코드 자동 생성 - phone={}", phoneNumber);
+        } else if (phoneVerification.isEmpty() || !phoneVerification.get().getIsVerified()) {
             throw new IllegalArgumentException("전화번호 인증이 완료되지 않았습니다.");
         }
         
@@ -703,8 +731,10 @@ public class AuthService {
                 smsVerificationRepository.save(smsVerification);
                 log.info("카카오 전화번호 인증 레코드 생성: original={}, normalized={}, isVerified=true", phone, normalizedPhone);
             } catch (IllegalArgumentException e) {
-                log.warn("카카오 전화번호 정규화 실패: phone={}, error={}", phone, e.getMessage());
-                // 정규화 실패해도 회원가입은 진행 (전화번호만 인증되지 않은 상태)
+                log.error("카카오 전화번호 정규화 실패: phone={}, error={}", phone, e.getMessage());
+                // 정규화 실패 시 인증 레코드 생성 불가 → 회원가입 시 오류 발생
+                // 프론트엔드에서 전화번호를 수정하도록 안내 필요
+                throw new IllegalArgumentException("카카오 전화번호 형식이 올바르지 않습니다: " + e.getMessage());
             }
         }
         
