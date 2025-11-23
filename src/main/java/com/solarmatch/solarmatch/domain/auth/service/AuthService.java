@@ -658,6 +658,9 @@ public class AuthService {
             log.info("카카오 로그인 성공: userId={}, email={}", user.getId(), user.getEmail());
             
             return LoginResponse.builder()
+                .userId(user.getId())
+                .email(user.getEmail())
+                .name(user.getName())
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .role(user.getRole().name())
