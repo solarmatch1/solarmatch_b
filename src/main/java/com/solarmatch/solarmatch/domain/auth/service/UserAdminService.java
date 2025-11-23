@@ -9,6 +9,7 @@ import com.solarmatch.solarmatch.domain.auth.repository.UserRepository;
 import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
 import com.solarmatch.solarmatch.domain.partner.repository.PartnerRepository;
+import com.solarmatch.solarmatch.global.config.AwsS3Config;
 import com.solarmatch.solarmatch.global.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +32,7 @@ public class UserAdminService {
     private final UserRepository userRepository;
     private final PartnerRepository partnerRepository;
     private final ImageRepository imageRepository;
+    private final AwsS3Config awsS3Config;
 
     /**
      * 관리자용: 회원 목록 조회 (페이지네이션)
@@ -226,29 +228,35 @@ public class UserAdminService {
         
         // 로고 이미지 업데이트 (선택적)
         if (request.getLogoImageId() != null) {
-            // 이미지 존재 여부 및 타입 확인
-            imageRepository.findByIdAndDeletedAtIsNull(request.getLogoImageId())
-                    .ifPresentOrElse(
-                            image -> {
-                                // 이미지 타입이 LOGO인지 확인
-                                if (image.getImageType() != com.solarmatch.solarmatch.domain.image.entity.Image.ImageType.LOGO) {
-                                    throw new IllegalArgumentException("로고 이미지 타입이 아닙니다.");
+            // -1이면 기본 이미지로 되돌림
+            if (request.getLogoImageId() == -1) {
+                partner.setLogoImageId(null);
+                log.info("관리자: 로고 이미지를 기본 이미지로 되돌림 - partnerId={}", partner.getId());
+            } else {
+                // 이미지 존재 여부 및 타입 확인
+                imageRepository.findByIdAndDeletedAtIsNull(request.getLogoImageId())
+                        .ifPresentOrElse(
+                                image -> {
+                                    // 이미지 타입이 LOGO인지 확인
+                                    if (image.getImageType() != com.solarmatch.solarmatch.domain.image.entity.Image.ImageType.LOGO) {
+                                        throw new IllegalArgumentException("로고 이미지 타입이 아닙니다.");
+                                    }
+                                    // 파트너 ID 연결 (이미지에 파트너 정보 연결)
+                                    if (image.getPartner() == null || !image.getPartner().getId().equals(partner.getId())) {
+                                        image.setPartner(partner);
+                                        imageRepository.save(image);
+                                        log.info("관리자: 로고 이미지에 파트너 ID 연결 - imageId={}, partnerId={}", 
+                                                image.getId(), partner.getId());
+                                    }
+                                    partner.setLogoImageId(request.getLogoImageId());
+                                    log.info("관리자: 로고 이미지 변경 - partnerId={}, logoImageId={}", 
+                                            partner.getId(), request.getLogoImageId());
+                                },
+                                () -> {
+                                    throw new IllegalArgumentException("로고 이미지를 찾을 수 없습니다.");
                                 }
-                                // 파트너 ID 연결 (이미지에 파트너 정보 연결)
-                                if (image.getPartner() == null || !image.getPartner().getId().equals(partner.getId())) {
-                                    image.setPartner(partner);
-                                    imageRepository.save(image);
-                                    log.info("관리자: 로고 이미지에 파트너 ID 연결 - imageId={}, partnerId={}", 
-                                            image.getId(), partner.getId());
-                                }
-                                partner.setLogoImageId(request.getLogoImageId());
-                                log.info("관리자: 로고 이미지 변경 - partnerId={}, logoImageId={}", 
-                                        partner.getId(), request.getLogoImageId());
-                            },
-                            () -> {
-                                throw new IllegalArgumentException("로고 이미지를 찾을 수 없습니다.");
-                            }
-                    );
+                        );
+            }
         }
         
         // 저장 (User와 Partner 모두 저장)
@@ -374,15 +382,22 @@ public class UserAdminService {
     }
 
     /**
-     * 파트너의 로고 이미지 URL 조회
+     * 파트너의 로고 이미지 URL 조회 (기본 이미지 포함)
      */
     private String getLogoUrl(Partner partner) {
-        if (partner == null || partner.getLogoImageId() == null) {
+        if (partner == null) {
             return null;
         }
-        return imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
-                .map(image -> image.getUrl())
-                .orElse(null);
+        
+        // 로고 이미지 ID가 있으면 해당 이미지 URL 반환
+        if (partner.getLogoImageId() != null) {
+            return imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
+                    .map(image -> image.getUrl())
+                    .orElse(null);
+        }
+        
+        // 로고 이미지 ID가 null이면 기본 이미지 URL 반환
+        return awsS3Config.getDefaultLogoUrl();
     }
 }
 

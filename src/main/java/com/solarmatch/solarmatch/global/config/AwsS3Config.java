@@ -27,6 +27,19 @@ public class AwsS3Config {
     @Value("${aws.s3.base-url}")
     private String baseUrl;
     
+    /**
+     * 기본 로고 이미지 URL (파트너가 로고 이미지를 등록하지 않은 경우 사용)
+     * S3에 정적 파일로 저장된 기본 로고 이미지 URL
+     */
+    private static final String DEFAULT_LOGO_URL = "https://solarmatch-images.s3.ap-northeast-2.amazonaws.com/default/logo.png";
+    
+    /**
+     * 기본 로고 이미지 URL 반환
+     */
+    public String getDefaultLogoUrl() {
+        return DEFAULT_LOGO_URL;
+    }
+    
     public S3Client getS3Client() {
         AwsBasicCredentials awsCredentials = AwsBasicCredentials.create(accessKey, secretKey);
         

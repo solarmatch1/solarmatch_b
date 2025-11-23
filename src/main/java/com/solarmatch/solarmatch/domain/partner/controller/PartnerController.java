@@ -40,7 +40,19 @@ public class PartnerController {
                       "- 업체 이메일 주소 (companyEmail)\n" +
                       "- 활동경력 (experienceYears)\n" +
                       "- 활동 가능 지역 (serviceAreas, 최대 3개)\n" +
-                      "- 로고 이미지 ID (logoImageId, 선택사항)\n" +
+                      "- 로고 이미지 ID (logoImageId, 선택사항)\n\n" +
+                      "**로고 이미지 동작 방식:**\n\n" +
+                      "**1. DB 저장 방식:**\n" +
+                      "- 기본 이미지 사용 시: `logoImageId`는 `null`로 저장\n" +
+                      "- 실제 이미지 사용 시: `logoImageId`에 이미지 ID 저장\n\n" +
+                      "**2. 응답 처리 (getLogoUrl()):**\n" +
+                      "- 조회 시 `logoImageId`가 `null`이면 → 기본 이미지 URL 반환\n" +
+                      "- 조회 시 `logoImageId`가 있으면 → 해당 이미지 URL 반환\n\n" +
+                      "**3. 파트너 신청 시:**\n" +
+                      "- **이미지 등록**: 이미지 업로드 API로 업로드 후 받은 ID를 `logoImageId`에 넣어주세요 (예: `logoImageId: 123`)\n" +
+                      "- **기본 이미지 사용**: `logoImageId` 필드를 포함하지 않거나 `null`로 보내면 기본 이미지가 사용됩니다\n" +
+                      "  - DB에는 `logoImageId`를 `null`로 저장하지만, 응답 시 기본 이미지 URL이 반환됩니다\n" +
+                      "  - 기본 이미지는 모든 파트너가 공유하며, S3에 정적 파일로 저장됩니다\n" +
                       "- 업체 소개글 (companyIntroduction, 선택사항, 최대 5000자)\n\n" +
                       "**주의사항:**\n" +
                       "- 이미 대기 중인 신청이 있으면 재신청 불가 (PENDING 상태)\n" +

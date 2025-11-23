@@ -28,7 +28,14 @@ public class PartnerRequest {
     @Size(max = 255, message = "상세 주소는 255자 이내로 입력해주세요.")
     private String detailAddress;
 
-    @Schema(description = "로고 이미지 ID (이미지 업로드 API로 업로드 후 받은 ID)", example = "1")
+    @Schema(
+        description = "로고 이미지 ID (선택사항)\n\n" +
+                     "- **이미지 등록**: 이미지 업로드 API로 업로드 후 받은 ID를 넣어주세요 (예: 123)\n" +
+                     "- **기본 이미지 사용**: 필드를 포함하지 않거나 null로 보내면 기본 이미지가 사용됩니다\n" +
+                     "  - DB에는 logoImageId를 null로 저장하지만, 응답 시 기본 이미지 URL이 반환됩니다\n" +
+                     "  - 기본 이미지는 모든 파트너가 공유하며, S3에 정적 파일로 저장됩니다",
+        example = "1"
+    )
     private Integer logoImageId;
 
     @Schema(description = "업체 전화번호", example = "02-1234-5678", requiredMode = Schema.RequiredMode.REQUIRED)

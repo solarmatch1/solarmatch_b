@@ -8,6 +8,7 @@ import com.solarmatch.solarmatch.domain.partner.dto.PartnerRequest;
 import com.solarmatch.solarmatch.domain.partner.dto.PartnerResponse;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
 import com.solarmatch.solarmatch.domain.partner.repository.PartnerRepository;
+import com.solarmatch.solarmatch.global.config.AwsS3Config;
 import com.solarmatch.solarmatch.global.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +30,7 @@ public class PartnerService {
     private final PartnerRepository partnerRepository;
     private final UserRepository userRepository;
     private final ImageRepository imageRepository;
+    private final AwsS3Config awsS3Config;
 
     /**
      * 파트너 신청
@@ -166,13 +168,21 @@ public class PartnerService {
     }
 
     /**
-     * Partner Entity를 PartnerResponse로 변환 (로고 이미지 URL 포함)
+     * Partner Entity를 PartnerResponse로 변환 (로고 이미지 URL 포함, 기본 이미지 지원)
      */
     private PartnerResponse toPartnerResponse(Partner partner) {
-        final String[] logoUrl = {null};
+        String logoUrl = null;
+        
+        // 로고 이미지 ID가 있으면 해당 이미지 URL 반환
         if (partner.getLogoImageId() != null) {
-            imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
-                    .ifPresent(image -> logoUrl[0] = image.getUrl());
+            logoUrl = imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
+                    .map(image -> image.getUrl())
+                    .orElse(null);
+        }
+        
+        // 로고 이미지 ID가 null이거나 이미지를 찾을 수 없으면 기본 이미지 URL 반환
+        if (logoUrl == null) {
+            logoUrl = awsS3Config.getDefaultLogoUrl();
         }
 
         return PartnerResponse.builder()
@@ -180,7 +190,7 @@ public class PartnerService {
                 .companyName(partner.getCompanyName())
                 .baseAddress(partner.getBaseAddress())
                 .detailAddress(partner.getDetailAddress())
-                .logoUrl(logoUrl[0])
+                .logoUrl(logoUrl)
                 .phone(partner.getPhone())
                 .representativeName(partner.getRepresentativeName())
                 .companyEmail(partner.getCompanyEmail())

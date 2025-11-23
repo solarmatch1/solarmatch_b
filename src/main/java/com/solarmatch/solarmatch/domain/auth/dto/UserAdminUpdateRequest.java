@@ -22,7 +22,14 @@ public class UserAdminUpdateRequest {
     @Size(max = 5000, message = "업체 소개글은 5000자 이내로 입력해주세요.")
     private String companyIntroduction;
 
-    @Schema(description = "로고 이미지 ID (이미지 업로드 API로 업로드 후 받은 ID, 선택적)", example = "1")
+    @Schema(
+        description = "로고 이미지 ID (선택적)\n\n" +
+                     "- **이미지 변경**: 이미지 업로드 API로 업로드 후 받은 ID를 넣어주세요 (예: 123)\n" +
+                     "- **기본 이미지로 되돌림**: -1을 넣으면 기본 이미지로 되돌립니다 (logoImageId를 null로 설정)\n" +
+                     "- **변경 없음**: 필드를 포함하지 않거나 null로 보내면 로고 이미지는 변경되지 않습니다\n" +
+                     "- **응답**: logoImageId가 null이면 기본 이미지 URL이 반환됩니다",
+        example = "1"
+    )
     private Integer logoImageId;
 }
 

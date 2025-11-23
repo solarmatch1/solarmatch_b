@@ -165,7 +165,25 @@ public class UserAdminController {
                       "- 파트너 상태 (PENDING, APPROVED, REJECTED) 수정 가능\n" +
                       "- 업체명 수정 가능\n" +
                       "- 업체 소개글 수정 가능\n" +
-                      "- 로고 이미지 변경 가능 (선택적, 이미지 업로드 API로 업로드 후 받은 ID 사용)\n\n" +
+                      "- 로고 이미지 변경 가능 (선택적)\n\n" +
+                      "**로고 이미지 동작 방식:**\n\n" +
+                      "**1. DB 저장 방식:**\n" +
+                      "- 기본 이미지 사용 시: `logoImageId`는 `null`로 저장\n" +
+                      "- 실제 이미지 사용 시: `logoImageId`에 이미지 ID 저장\n\n" +
+                      "**2. 응답 처리 (getLogoUrl()):**\n" +
+                      "- 조회 시 `logoImageId`가 `null`이면 → 기본 이미지 URL 반환\n" +
+                      "- 조회 시 `logoImageId`가 있으면 → 해당 이미지 URL 반환\n\n" +
+                      "**3. 요청 처리 (관리자 회원 정보 수정):**\n" +
+                      "- `logoImageId` 필드 없음 또는 `null`: 업데이트 로직 실행 안 함 → 기존 값 유지\n" +
+                      "- `logoImageId: -1`: DB에 `logoImageId`를 `null`로 설정 → 기본 이미지로 되돌림\n" +
+                      "- `logoImageId: 123` (유효한 값): DB에 해당 이미지 ID 저장 → 해당 이미지로 변경\n\n" +
+                      "**4. 중요: 요청과 응답은 다름**\n" +
+                      "- **요청 시 `logoImageId`가 `null`**: 로고 이미지 변경 안 함 (기존 값 유지)\n" +
+                      "- **응답 시 `logoImageId`가 `null`**: 기본 이미지 URL 반환\n\n" +
+                      "**로고 이미지 변경 예시:**\n" +
+                      "- 이미지 변경: `logoImageId: 123` (유효한 이미지 ID)\n" +
+                      "- 기본 이미지로 되돌림: `logoImageId: -1`\n" +
+                      "- 변경 없음: `logoImageId` 필드 미포함 또는 `null`\n\n" +
                       "**주의사항:**\n" +
                       "- 일반 회원(파트너 신청 내역이 없는 회원)은 수정할 수 없습니다.\n" +
                       "- 탈퇴한 회원은 수정할 수 없습니다."
