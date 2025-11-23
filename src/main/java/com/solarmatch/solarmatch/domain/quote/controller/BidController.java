@@ -17,8 +17,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/bid")
 @RequiredArgsConstructor
@@ -68,36 +66,20 @@ public class BidController {
     }
 
     /**
-     * 견적별 입찰 목록 조회
+     * 입찰 취소 (파트너)
      */
-    @GetMapping("/quote/{quoteId}")
+    @DeleteMapping("/{bidId}")
     @Operation(
-            summary = "견적별 입찰 목록 조회",
-            description = "특정 견적에 대한 입찰 목록을 조회합니다."
+            summary = "입찰 취소",
+            description = "파트너가 자신의 입찰을 취소합니다.\n\n" +
+                          "**조건:**\n" +
+                          "- 본인의 입찰만 취소 가능\n" +
+                          "- 이미 수락된 입찰은 취소 불가"
     )
-    public ResponseEntity<ApiResponse<List<BidResponse>>> getBidsByQuote(
-            @Parameter(description = "견적 ID", example = "1")
-            @PathVariable Integer quoteId) {
-        try {
-            List<BidResponse> responses = bidService.getBidsByQuote(quoteId);
-            return ResponseEntity.ok(ApiResponse.success("입찰 목록 조회에 성공했습니다.", responses));
-        } catch (Exception e) {
-            log.error("입찰 목록 조회 중 오류 발생: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError()
-                    .body(ApiResponse.error("입찰 목록 조회 중 오류가 발생했습니다."));
-        }
-    }
-
-    /**
-     * 파트너별 입찰 목록 조회
-     */
-    @GetMapping("/my")
-    @Operation(
-            summary = "내 입찰 목록 조회",
-            description = "내가 한 입찰 목록을 조회합니다."
-    )
-    public ResponseEntity<ApiResponse<List<BidResponse>>> getMyBids(
-            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader) {
+    public ResponseEntity<ApiResponse<Void>> cancelBid(
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Parameter(description = "입찰 ID", example = "1")
+            @PathVariable Integer bidId) {
         try {
             String token = authHeader.replace("Bearer ", "");
             Integer userId = jwtUtil.getUserIdFromToken(token);
@@ -106,13 +88,17 @@ public class BidController {
             Partner partner = partnerRepository.findByUserIdAndDeletedAtIsNull(userId)
                     .orElseThrow(() -> new IllegalArgumentException("파트너 정보를 찾을 수 없습니다."));
 
-            List<BidResponse> responses = bidService.getBidsByPartner(partner.getId());
-            return ResponseEntity.ok(ApiResponse.success("내 입찰 목록 조회에 성공했습니다.", responses));
+            bidService.cancelBid(bidId, partner.getId());
+            return ResponseEntity.ok(ApiResponse.success("입찰이 취소되었습니다.", null));
+        } catch (IllegalArgumentException e) {
+            log.error("입찰 취소 실패: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
-            log.error("내 입찰 목록 조회 중 오류 발생: {}", e.getMessage(), e);
+            log.error("입찰 취소 중 오류 발생: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
-                    .body(ApiResponse.error("내 입찰 목록 조회 중 오류가 발생했습니다."));
+                    .body(ApiResponse.error("입찰 취소 중 오류가 발생했습니다."));
         }
     }
+
 }
 

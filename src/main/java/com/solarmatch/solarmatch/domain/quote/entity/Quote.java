@@ -118,7 +118,7 @@ public class Quote {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default
-    private Status status = Status.BID_WAITING;
+    private Status status = Status.WAITING;
 
     /**
      * 활성화 여부
@@ -273,10 +273,10 @@ public class Quote {
      * 견적 상태
      */
     public enum Status {
-        BID_WAITING,    // 입찰대기
-        BID_COMPLETED, // 입찰완료
-        CLOSED,        // 마감
-        CANCELLED      // 취소
+        WAITING,    // 입찰대기
+        COMPLETED,  // 입찰완료
+        CLOSED,     // 입찰마감
+        CANCELLED   // 입찰취소
     }
 }
 

@@ -233,29 +233,29 @@ public class UserAdminService {
                 partner.setLogoImageId(null);
                 log.info("관리자: 로고 이미지를 기본 이미지로 되돌림 - partnerId={}", partner.getId());
             } else {
-                // 이미지 존재 여부 및 타입 확인
-                imageRepository.findByIdAndDeletedAtIsNull(request.getLogoImageId())
-                        .ifPresentOrElse(
-                                image -> {
-                                    // 이미지 타입이 LOGO인지 확인
-                                    if (image.getImageType() != com.solarmatch.solarmatch.domain.image.entity.Image.ImageType.LOGO) {
-                                        throw new IllegalArgumentException("로고 이미지 타입이 아닙니다.");
-                                    }
-                                    // 파트너 ID 연결 (이미지에 파트너 정보 연결)
-                                    if (image.getPartner() == null || !image.getPartner().getId().equals(partner.getId())) {
-                                        image.setPartner(partner);
-                                        imageRepository.save(image);
-                                        log.info("관리자: 로고 이미지에 파트너 ID 연결 - imageId={}, partnerId={}", 
-                                                image.getId(), partner.getId());
-                                    }
-                                    partner.setLogoImageId(request.getLogoImageId());
-                                    log.info("관리자: 로고 이미지 변경 - partnerId={}, logoImageId={}", 
-                                            partner.getId(), request.getLogoImageId());
-                                },
-                                () -> {
-                                    throw new IllegalArgumentException("로고 이미지를 찾을 수 없습니다.");
+            // 이미지 존재 여부 및 타입 확인
+            imageRepository.findByIdAndDeletedAtIsNull(request.getLogoImageId())
+                    .ifPresentOrElse(
+                            image -> {
+                                // 이미지 타입이 LOGO인지 확인
+                                if (image.getImageType() != com.solarmatch.solarmatch.domain.image.entity.Image.ImageType.LOGO) {
+                                    throw new IllegalArgumentException("로고 이미지 타입이 아닙니다.");
                                 }
-                        );
+                                // 파트너 ID 연결 (이미지에 파트너 정보 연결)
+                                if (image.getPartner() == null || !image.getPartner().getId().equals(partner.getId())) {
+                                    image.setPartner(partner);
+                                    imageRepository.save(image);
+                                    log.info("관리자: 로고 이미지에 파트너 ID 연결 - imageId={}, partnerId={}", 
+                                            image.getId(), partner.getId());
+                                }
+                                partner.setLogoImageId(request.getLogoImageId());
+                                log.info("관리자: 로고 이미지 변경 - partnerId={}, logoImageId={}", 
+                                        partner.getId(), request.getLogoImageId());
+                            },
+                            () -> {
+                                throw new IllegalArgumentException("로고 이미지를 찾을 수 없습니다.");
+                            }
+                    );
             }
         }
         
@@ -391,9 +391,9 @@ public class UserAdminService {
         
         // 로고 이미지 ID가 있으면 해당 이미지 URL 반환
         if (partner.getLogoImageId() != null) {
-            return imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
-                    .map(image -> image.getUrl())
-                    .orElse(null);
+        return imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
+                .map(image -> image.getUrl())
+                .orElse(null);
         }
         
         // 로고 이미지 ID가 null이면 기본 이미지 URL 반환

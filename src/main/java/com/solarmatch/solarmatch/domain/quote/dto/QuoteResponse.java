@@ -71,7 +71,7 @@ public class QuoteResponse {
     @Schema(description = "남은 시간 (시간)", example = "5")
     private Long remainingHours;
 
-    @Schema(description = "상태", example = "BID_WAITING")
+    @Schema(description = "상태", example = "WAITING")
     private String status;
 
     @Schema(description = "상태 라벨", example = "입찰대기")
@@ -116,10 +116,10 @@ public class QuoteResponse {
 
     private static String getStatusLabel(Quote.Status status) {
         return switch (status) {
-            case BID_WAITING -> "입찰대기";
-            case BID_COMPLETED -> "입찰완료";
-            case CLOSED -> "마감";
-            case CANCELLED -> "취소";
+            case WAITING -> "입찰대기";
+            case COMPLETED -> "입찰완료";
+            case CLOSED -> "입찰마감";
+            case CANCELLED -> "입찰취소";
         };
     }
 }

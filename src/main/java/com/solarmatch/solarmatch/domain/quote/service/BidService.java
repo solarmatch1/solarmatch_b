@@ -67,6 +67,12 @@ public class BidService {
                 .quote(quote)
                 .partner(partner)
                 .bidPrice(request.getBidPrice())
+                .solarModule(request.getSolarModule())
+                .solarModuleOrigin(request.getSolarModuleOrigin())
+                .inverter(request.getInverter())
+                .inverterOrigin(request.getInverterOrigin())
+                .structure(request.getStructure())
+                .asInfo(request.getAsInfo())
                 .memo(request.getMemo())
                 .status(Bid.Status.PENDING)
                 .build();
@@ -106,6 +112,84 @@ public class BidService {
                     return BidResponse.from(bid, logoUrl);
                 })
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * 입찰 상세 조회
+     */
+    public BidResponse getBidDetail(Integer bidId) {
+        Bid bid = bidRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(bidId)
+                .orElseThrow(() -> new IllegalArgumentException("입찰을 찾을 수 없습니다."));
+
+        String logoUrl = getPartnerLogoUrl(bid.getPartner());
+        return BidResponse.from(bid, logoUrl);
+    }
+
+    /**
+     * 입찰 수락 (계약하기)
+     */
+    @Transactional
+    public BidResponse acceptBid(Integer bidId, Integer userId) {
+        log.info("입찰 수락 요청 - bidId: {}, userId: {}", bidId, userId);
+
+        Bid bid = bidRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(bidId)
+                .orElseThrow(() -> new IllegalArgumentException("입찰을 찾을 수 없습니다."));
+
+        Quote quote = bid.getQuote();
+
+        // 견적 소유자 확인
+        if (!quote.getUser().getId().equals(userId)) {
+            throw new IllegalArgumentException("본인의 견적만 수락할 수 있습니다.");
+        }
+
+        // 이미 수락된 입찰이 있는지 확인
+        boolean hasAcceptedBid = bidRepository.findByQuoteIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(quote.getId())
+                .stream()
+                .anyMatch(b -> b.getStatus() == Bid.Status.ACCEPTED);
+
+        if (hasAcceptedBid) {
+            throw new IllegalArgumentException("이미 수락된 입찰이 있습니다.");
+        }
+
+        // 입찰 수락 처리
+        bid.setStatus(Bid.Status.ACCEPTED);
+        bid = bidRepository.save(bid);
+
+        // 견적 상태를 입찰완료로 변경
+        quote.setStatus(Quote.Status.COMPLETED);
+        quoteRepository.save(quote);
+
+        log.info("입찰 수락 완료 - bidId: {}, quoteId: {}", bid.getId(), quote.getId());
+
+        String logoUrl = getPartnerLogoUrl(bid.getPartner());
+        return BidResponse.from(bid, logoUrl);
+    }
+
+    /**
+     * 입찰 취소 (파트너)
+     */
+    @Transactional
+    public void cancelBid(Integer bidId, Integer partnerId) {
+        log.info("입찰 취소 요청 - bidId: {}, partnerId: {}", bidId, partnerId);
+
+        Bid bid = bidRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(bidId)
+                .orElseThrow(() -> new IllegalArgumentException("입찰을 찾을 수 없습니다."));
+
+        // 파트너 확인
+        if (!bid.getPartner().getId().equals(partnerId)) {
+            throw new IllegalArgumentException("본인의 입찰만 취소할 수 있습니다.");
+        }
+
+        // 이미 수락된 입찰은 취소 불가
+        if (bid.getStatus() == Bid.Status.ACCEPTED) {
+            throw new IllegalArgumentException("수락된 입찰은 취소할 수 없습니다.");
+        }
+
+        // 입찰 취소 처리
+        bid.setStatus(Bid.Status.CANCELLED);
+        bidRepository.save(bid);
+
+        log.info("입찰 취소 완료 - bidId: {}", bid.getId());
     }
 
     /**

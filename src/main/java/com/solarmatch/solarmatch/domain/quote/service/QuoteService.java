@@ -4,10 +4,14 @@ import com.solarmatch.solarmatch.domain.auth.entity.User;
 import com.solarmatch.solarmatch.domain.auth.repository.UserRepository;
 import com.solarmatch.solarmatch.domain.image.entity.Image;
 import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
+import com.solarmatch.solarmatch.domain.partner.entity.Partner;
+import com.solarmatch.solarmatch.domain.partner.repository.PartnerRepository;
 import com.solarmatch.solarmatch.domain.quote.dto.*;
+import com.solarmatch.solarmatch.domain.quote.entity.Bid;
 import com.solarmatch.solarmatch.domain.quote.entity.Quote;
 import com.solarmatch.solarmatch.domain.quote.repository.BidRepository;
 import com.solarmatch.solarmatch.domain.quote.repository.QuoteRepository;
+import com.solarmatch.solarmatch.global.config.AwsS3Config;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -30,6 +34,8 @@ public class QuoteService {
     private final BidRepository bidRepository;
     private final UserRepository userRepository;
     private final ImageRepository imageRepository;
+    private final PartnerRepository partnerRepository;
+    private final AwsS3Config awsS3Config;
 
     /**
      * 견적 생성
@@ -76,7 +82,7 @@ public class QuoteService {
                 .deadlineHours(24) // 기본값 24시간
                 .bidStartDate(now)
                 .deadlineDate(now.plusHours(24)) // 마감일 미리 계산
-                .status(Quote.Status.BID_WAITING)
+                .status(Quote.Status.WAITING)
                 .build();
 
         quote = quoteRepository.save(quote);
@@ -108,6 +114,130 @@ public class QuoteService {
     }
 
     /**
+     * 견적 상세 조회 (입찰 목록 포함)
+     */
+    public QuoteDetailResponse getQuoteDetail(Integer quoteId, Integer userId, String role, Integer page, Integer size) {
+        Quote quote = quoteRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(quoteId)
+                .orElseThrow(() -> new IllegalArgumentException("견적을 찾을 수 없습니다."));
+
+        // 이미지 URL 조회
+        List<String> imageUrls = getImageUrls(quote.getImageIds());
+
+        // 입찰 개수 조회
+        Long bidCount = bidRepository.countByQuoteId(quoteId);
+
+        // 견적 정보 구성
+        QuoteDetailResponse.QuoteInfo quoteInfo = QuoteDetailResponse.QuoteInfo.builder()
+                .id(quote.getId())
+                .userId(quote.getUser().getId())
+                .userName(quote.getUser().getName())
+                .installationType(quote.getInstallationType().getValue())
+                .installationTypeLabel(quote.getInstallationType().getLabel())
+                .structureType(quote.getStructureType().getValue())
+                .structureTypeLabel(quote.getStructureType().getLabel())
+                .baseAddress(quote.getBaseAddress())
+                .detailAddress(quote.getDetailAddress())
+                .currentCapacity(quote.getCurrentCapacity())
+                .plannedCapacity(quote.getPlannedCapacity())
+                .monthlyAverageUsage(quote.getMonthlyAverageUsage())
+                .otherRequests(quote.getOtherRequests())
+                .imageUrls(imageUrls)
+                .deadlineHours(quote.getDeadlineHours())
+                .bidStartDate(quote.getBidStartDate())
+                .deadlineDate(quote.getDeadlineDate())
+                .remainingHours(quote.getRemainingHours())
+                .status(quote.getStatus().name())
+                .statusLabel(getStatusLabel(quote.getStatus()))
+                .bidCount(bidCount)
+                .createdAt(quote.getCreatedAt())
+                .build();
+
+        // 입찰 목록 조회 (페이지네이션)
+        Pageable bidPageable = org.springframework.data.domain.PageRequest.of(page, size);
+        Page<Bid> bidPage = bidRepository.findByQuoteIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(quoteId, bidPageable);
+
+        // 입찰 요약 정보 변환
+        List<QuoteDetailResponse.BidSummary> bidSummaries = bidPage.getContent().stream()
+                .map(bid -> {
+                    String logoUrl = getPartnerLogoUrl(bid.getPartner());
+                    return QuoteDetailResponse.BidSummary.builder()
+                            .bidId(bid.getId())
+                            .partnerId(bid.getPartner().getId())
+                            .companyName(bid.getPartner().getCompanyName())
+                            .logoUrl(logoUrl)
+                            .bidPrice(bid.getBidPrice())
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        QuoteDetailResponse.BidListInfo bidListInfo = QuoteDetailResponse.BidListInfo.builder()
+                .data(bidSummaries)
+                .total(bidPage.getTotalElements())
+                .page(page)
+                .pageSize(size)
+                .totalPages(bidPage.getTotalPages())
+                .hasPrevious(bidPage.hasPrevious())
+                .hasNext(bidPage.hasNext())
+                .build();
+
+        // 유저의 본인 견적 여부 확인
+        Boolean isMyQuote = null;
+        if ("USER".equals(role) && userId != null) {
+            isMyQuote = quote.getUser().getId().equals(userId);
+        }
+
+        // 파트너 입찰 여부 확인
+        Boolean hasMyBid = null;
+        Integer myBidId = null;
+        if ("PARTNER".equals(role) && userId != null) {
+            var partnerOpt = partnerRepository.findByUserIdAndDeletedAtIsNull(userId);
+            if (partnerOpt.isPresent()) {
+                Integer partnerId = partnerOpt.get().getId();
+                var myBidOpt = bidRepository.findByQuoteIdAndPartnerIdAndIsActiveTrueAndDeletedAtIsNull(quoteId, partnerId);
+                if (myBidOpt.isPresent()) {
+                    hasMyBid = true;
+                    myBidId = myBidOpt.get().getId();
+                } else {
+                    hasMyBid = false;
+                }
+            }
+        }
+
+        return QuoteDetailResponse.builder()
+                .quote(quoteInfo)
+                .bids(bidListInfo)
+                .isMyQuote(isMyQuote)
+                .hasMyBid(hasMyBid)
+                .myBidId(myBidId)
+                .build();
+    }
+
+    /**
+     * 상태 라벨 조회
+     */
+    private String getStatusLabel(Quote.Status status) {
+        return switch (status) {
+            case WAITING -> "입찰대기";
+            case COMPLETED -> "입찰완료";
+            case CLOSED -> "입찰마감";
+            case CANCELLED -> "입찰취소";
+        };
+    }
+
+    /**
+     * 파트너 로고 URL 조회
+     */
+    private String getPartnerLogoUrl(Partner partner) {
+        if (partner.getLogoImageId() == null) {
+            return awsS3Config.getDefaultLogoUrl();
+        }
+
+        return imageRepository.findByIdAndDeletedAtIsNull(partner.getLogoImageId())
+                .map(Image::getUrl)
+                .orElse(awsS3Config.getDefaultLogoUrl());
+    }
+
+    /**
      * 견적 목록 조회 (사용자용 - 내 신청)
      */
     public Page<QuoteResponse> getMyQuotes(Integer userId, Pageable pageable) {
@@ -125,48 +255,53 @@ public class QuoteService {
     public Page<QuoteResponse> getQuotes(
             String installationType,
             String structureType,
+            String status,
             Boolean myApplication,
             Integer userId,
+            String role,
             Pageable pageable) {
 
         Page<Quote> quotes;
 
-        // 내 신청만 보기
+        // 내 신청만 보기 (일반 사용자) 또는 내 입찰만 보기 (파트너)
         if (Boolean.TRUE.equals(myApplication) && userId != null) {
-            quotes = quoteRepository.findByUserIdAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(userId, pageable);
-        }
-        // 설치 방식과 구조 타입 모두 지정
-        else if (installationType != null && structureType != null) {
-            Quote.InstallationType instType = convertInstallationType(installationType);
-            Quote.StructureType structType = convertStructureType(structureType);
-            if (instType != null && structType != null) {
-                quotes = quoteRepository.findByInstallationTypeAndStructureTypeAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(
-                        instType, structType, pageable);
+            if ("PARTNER".equals(role)) {
+                // 파트너인 경우: 파트너 ID를 가져와서 입찰한 견적만 조회
+                var partnerOpt = partnerRepository.findByUserIdAndDeletedAtIsNull(userId);
+                if (partnerOpt.isPresent()) {
+                    Integer partnerId = partnerOpt.get().getId();
+                    List<Integer> quoteIds = bidRepository.findQuoteIdsByPartnerId(partnerId);
+                    if (quoteIds.isEmpty()) {
+                        // 입찰한 견적이 없으면 빈 페이지 반환
+                        quotes = Page.empty(pageable);
+                    } else {
+                        quotes = quoteRepository.findByIdInAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(quoteIds, pageable);
+                    }
+                } else {
+                    // 파트너 정보가 없으면 빈 페이지 반환
+                    quotes = Page.empty(pageable);
+                }
             } else {
-                quotes = quoteRepository.findAll(pageable);
+                // 일반 사용자인 경우: 내가 요청한 견적만 조회
+                quotes = quoteRepository.findByUserIdAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(userId, pageable);
             }
         }
-        // 설치 방식만 지정
-        else if (installationType != null) {
-            Quote.InstallationType instType = convertInstallationType(installationType);
-            if (instType != null) {
-                quotes = quoteRepository.findByInstallationTypeAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(instType, pageable);
-            } else {
-                quotes = quoteRepository.findAll(pageable);
-            }
-        }
-        // 구조 타입만 지정
-        else if (structureType != null) {
-            Quote.StructureType structType = convertStructureType(structureType);
-            if (structType != null) {
-                quotes = quoteRepository.findByStructureTypeAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(structType, pageable);
-            } else {
-                quotes = quoteRepository.findAll(pageable);
-            }
-        }
-        // 필터 없음
+        // 필터 조합 (status, installationType, structureType)
         else {
-            quotes = quoteRepository.findAll(pageable);
+            Quote.Status statusEnum = null;
+            if (status != null && !status.trim().isEmpty()) {
+                try {
+                    statusEnum = Quote.Status.valueOf(status.toUpperCase());
+                } catch (IllegalArgumentException e) {
+                    log.warn("유효하지 않은 상태 값: {}", status);
+                }
+            }
+
+            Quote.InstallationType instType = convertInstallationType(installationType);
+            Quote.StructureType structType = convertStructureType(structureType);
+
+            // 동적 필터링 쿼리 사용
+            quotes = quoteRepository.findQuotesWithFilters(statusEnum, instType, structType, pageable);
         }
 
         return quotes.map(quote -> {
@@ -181,28 +316,19 @@ public class QuoteService {
      */
     @Transactional
     public QuoteResponse updateQuote(Integer quoteId, QuoteUpdateRequest request) {
-        log.info("견적 수정 요청 - quoteId: {}, deadlineHours: {}, status: {}",
-                quoteId, request.getDeadlineHours(), request.getStatus());
+        log.info("견적 수정 요청 - quoteId: {}, deadlineHours: {}",
+                quoteId, request.getDeadlineHours());
 
         Quote quote = quoteRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(quoteId)
                 .orElseThrow(() -> new IllegalArgumentException("견적을 찾을 수 없습니다."));
 
-        // 마감 시간 변경
-        if (request.getDeadlineHours() != null) {
-            quote.updateDeadlineHours(request.getDeadlineHours());
-            log.info("견적 마감 시간 변경 - quoteId: {}, deadlineHours: {}", quoteId, request.getDeadlineHours());
+        // 마감 시간 변경 (필수)
+        if (request.getDeadlineHours() == null) {
+            throw new IllegalArgumentException("마감 시간을 입력해주세요.");
         }
 
-        // 상태 변경
-        if (request.getStatus() != null) {
-            try {
-                Quote.Status status = Quote.Status.valueOf(request.getStatus());
-                quote.setStatus(status);
-                log.info("견적 상태 변경 - quoteId: {}, status: {}", quoteId, status);
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("유효하지 않은 상태입니다.");
-            }
-        }
+        quote.updateDeadlineHours(request.getDeadlineHours());
+        log.info("견적 마감 시간 변경 - quoteId: {}, deadlineHours: {}", quoteId, request.getDeadlineHours());
 
         quote = quoteRepository.save(quote);
 

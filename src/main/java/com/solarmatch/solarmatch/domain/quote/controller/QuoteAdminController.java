@@ -37,8 +37,7 @@ public class QuoteAdminController {
             description = "관리자가 견적 목록을 조회합니다.\n\n" +
                           "**필터 옵션:**\n" +
                           "- `installationType`: 설치 방식 필터\n" +
-                          "- `structureType`: 구조 타입 필터\n" +
-                          "- `status`: 상태 필터 (BID_WAITING, BID_COMPLETED, CLOSED, CANCELLED)\n\n" +
+                          "- `structureType`: 구조 타입 필터\n\n" +
                           "**페이지네이션:**\n" +
                           "- `page`: 페이지 번호 (0부터 시작, 기본값: 0)\n" +
                           "- `size`: 페이지 크기 (기본값: 10)"
@@ -49,8 +48,6 @@ public class QuoteAdminController {
             @RequestParam(required = false) String installationType,
             @Parameter(description = "구조 타입 필터", example = "residential-solar")
             @RequestParam(required = false) String structureType,
-            @Parameter(description = "상태 필터", example = "BID_WAITING")
-            @RequestParam(required = false) String status,
             @Parameter(description = "페이지 번호 (0부터 시작)", example = "0")
             @RequestParam(required = false, defaultValue = "0") Integer page,
             @Parameter(description = "페이지 크기", example = "10")
@@ -60,7 +57,7 @@ public class QuoteAdminController {
 
             Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "bidStartDate"));
             Page<QuoteResponse> quotePage = quoteService.getQuotes(
-                    installationType, structureType, false, null, pageable);
+                    installationType, structureType, null, false, null, null, pageable);
 
             PageResponse<QuoteResponse> pageResponse = PageResponse.<QuoteResponse>builder()
                     .data(quotePage.getContent())
@@ -81,47 +78,16 @@ public class QuoteAdminController {
     }
 
     /**
-     * 견적 상세 조회 (관리자용)
-     */
-    @GetMapping("/{quoteId}")
-    @Operation(
-            summary = "견적 상세 조회 (관리자)",
-            description = "관리자가 견적 상세 정보를 조회합니다."
-    )
-    public ResponseEntity<ApiResponse<QuoteResponse>> getQuote(
-            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
-            @Parameter(description = "견적 ID", example = "1")
-            @PathVariable Integer quoteId) {
-        try {
-            // TODO: 관리자 권한 확인 필요
-
-            QuoteResponse response = quoteService.getQuote(quoteId);
-            return ResponseEntity.ok(ApiResponse.success("견적 조회에 성공했습니다.", response));
-        } catch (IllegalArgumentException e) {
-            log.error("견적 조회 실패: {}", e.getMessage());
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        } catch (Exception e) {
-            log.error("견적 조회 중 오류 발생: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError()
-                    .body(ApiResponse.error("견적 조회 중 오류가 발생했습니다."));
-        }
-    }
-
-    /**
      * 견적 수정 (관리자용 - 마감 시간 변경)
      */
     @PutMapping("/{quoteId}")
     @Operation(
             summary = "견적 수정 (관리자)",
-            description = "관리자가 견적의 마감 시간 또는 상태를 변경합니다.\n\n" +
+            description = "관리자가 견적의 마감 시간을 변경합니다.\n\n" +
                           "**마감 시간 (deadlineHours):**\n" +
+                          "- 필수 값\n" +
                           "- 24, 48, 72시간 중 하나만 가능\n" +
-                          "- 변경 시 마감일이 자동으로 재계산됩니다.\n\n" +
-                          "**상태 (status):**\n" +
-                          "- `BID_WAITING`: 입찰대기\n" +
-                          "- `BID_COMPLETED`: 입찰완료\n" +
-                          "- `CLOSED`: 마감\n" +
-                          "- `CANCELLED`: 취소"
+                          "- 변경 시 마감일이 자동으로 재계산됩니다."
     )
     public ResponseEntity<ApiResponse<QuoteResponse>> updateQuote(
             @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
@@ -143,31 +109,5 @@ public class QuoteAdminController {
         }
     }
 
-    /**
-     * 견적 삭제 (관리자용)
-     */
-    @DeleteMapping("/{quoteId}")
-    @Operation(
-            summary = "견적 삭제 (관리자)",
-            description = "관리자가 견적을 삭제합니다."
-    )
-    public ResponseEntity<ApiResponse<Void>> deleteQuote(
-            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
-            @Parameter(description = "견적 ID", example = "1")
-            @PathVariable Integer quoteId) {
-        try {
-            // TODO: 관리자 권한 확인 필요
-
-            quoteService.deleteQuote(quoteId);
-            return ResponseEntity.ok(ApiResponse.success("견적이 삭제되었습니다.", null));
-        } catch (IllegalArgumentException e) {
-            log.error("견적 삭제 실패: {}", e.getMessage());
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        } catch (Exception e) {
-            log.error("견적 삭제 중 오류 발생: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError()
-                    .body(ApiResponse.error("견적 삭제 중 오류가 발생했습니다."));
-        }
-    }
 }
 

@@ -86,22 +86,28 @@ public class AuthService {
             validatePassword(request.getPassword());
         }
         
-        // 3. 이메일 중복 확인
-        if (userRepository.existsByEmail(request.getEmail())) {
+        // 3. 이메일 정규화 (소문자 변환 및 공백 제거)
+        String normalizedEmail = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : null;
+        if (normalizedEmail == null || normalizedEmail.isEmpty()) {
+            throw new IllegalArgumentException("이메일을 입력해주세요.");
+        }
+        
+        // 4. 이메일 중복 확인
+        if (userRepository.existsByEmail(normalizedEmail)) {
             throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
         }
         
-        // 4. 이메일 인증 여부 확인
+        // 5. 이메일 인증 여부 확인
         // 카카오 회원가입의 경우 인증 레코드가 없으면 자동 생성
         LocalDateTime now = LocalDateTime.now();
         int validMinutes = provider == User.Provider.KAKAO ? 30 : 10;
         
-        var emailVerification = emailVerificationRepository.findTopByEmailOrderByCreatedAtDesc(request.getEmail());
+        var emailVerification = emailVerificationRepository.findTopByEmailOrderByCreatedAtDesc(normalizedEmail);
         
         // 카카오 회원가입이고 인증 레코드가 없으면 자동 생성
         if (provider == User.Provider.KAKAO && (emailVerification.isEmpty() || !emailVerification.get().getIsVerified())) {
             EmailVerification newEmailVerification = EmailVerification.builder()
-                .email(request.getEmail())
+                .email(normalizedEmail)
                 .code("KAKAO")
                 .isVerified(true)
                 .createdAt(now)
@@ -109,7 +115,7 @@ public class AuthService {
                 .build();
             emailVerificationRepository.save(newEmailVerification);
             emailVerification = Optional.of(newEmailVerification);
-            log.info("카카오 회원가입: 이메일 인증 레코드 자동 생성 - email={}", request.getEmail());
+            log.info("카카오 회원가입: 이메일 인증 레코드 자동 생성 - email={}", normalizedEmail);
         } else if (emailVerification.isEmpty() || !emailVerification.get().getIsVerified()) {
             throw new IllegalArgumentException("이메일 인증이 완료되지 않았습니다.");
         }
@@ -119,7 +125,7 @@ public class AuthService {
             throw new IllegalArgumentException("이메일 인증이 만료되었습니다. 다시 인증해주세요.");
         }
         
-        // 5. 전화번호 인증 여부 확인
+        // 6. 전화번호 인증 여부 확인
         String phoneNumber = normalizePhoneNumber(request.getPhone());
         
         // 최신 인증 레코드 조회 (이력이 여러 개일 수 있으므로 최신 것만)
@@ -146,15 +152,15 @@ public class AuthService {
             throw new IllegalArgumentException("전화번호 인증이 만료되었습니다. 다시 인증해주세요.");
         }
         
-        // 6. 비밀번호 처리 (로컬 회원가입만)
+        // 7. 비밀번호 처리 (로컬 회원가입만)
         String encodedPassword = null;
         if (provider == User.Provider.LOCAL) {
             encodedPassword = passwordEncoder.encode(request.getPassword());
         }
         
-        // 7. 사용자 생성
+        // 8. 사용자 생성
         User.UserBuilder userBuilder = User.builder()
-                .email(request.getEmail())
+                .email(normalizedEmail)
                 .password(encodedPassword)  // 카카오는 null
                 .name(request.getName())
                 .phone(phoneNumber)
@@ -251,7 +257,8 @@ public class AuthService {
             throw new IllegalArgumentException("이메일을 입력해주세요.");
         }
 
-        String email = request.getEmail().trim();
+        // 이메일 정규화 (소문자 변환 및 공백 제거)
+        String email = request.getEmail().trim().toLowerCase();
 
         User user = userRepository.findByEmailAndDeletedAtIsNull(email)
                 .orElseThrow(() -> new IllegalArgumentException("이메일이 존재하지 않습니다."));
@@ -374,17 +381,45 @@ public class AuthService {
 
     private LoginResponse authenticate(LoginRequest request, User.Role requiredRole) {
         
+        // 1. 이메일로 사용자 조회 (공백 제거만, 대소문자는 DB에서 처리)
+        String email = request.getEmail() != null ? request.getEmail().trim() : null;
+        
+        if (email == null || email.isEmpty()) {
+            throw new IllegalArgumentException("이메일을 입력해주세요.");
+        }
+        
+        log.info("로그인 시도: email={}", email);
+        
         // 1. 이메일로 사용자 조회
-        User user = userRepository.findByEmailAndDeletedAtIsNull(request.getEmail())
-                .orElseThrow(() -> new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다."));
+        Optional<User> userOpt = userRepository.findByEmailAndDeletedAtIsNull(email);
+        
+        if (userOpt.isEmpty()) {
+            log.warn("로그인 실패: 사용자를 찾을 수 없음 - email={}", email);
+            throw new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.");
+        }
+        
+        User user = userOpt.get();
+        log.info("사용자 조회 성공: userId={}, email={}, provider={}, role={}, isActive={}, hasPassword={}", 
+                user.getId(), user.getEmail(), user.getProvider(), user.getRole(), 
+                user.getIsActive(), user.getPassword() != null);
         
         // 2. 비밀번호 검증
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        if (user.getPassword() == null) {
+            log.warn("로그인 실패: 비밀번호가 설정되지 않음 - userId={}, email={}, provider={}", 
+                    user.getId(), user.getEmail(), user.getProvider());
+            throw new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.");
+        }
+        
+        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), user.getPassword());
+        if (!passwordMatches) {
+            log.warn("로그인 실패: 비밀번호 불일치 - userId={}, email={}", user.getId(), user.getEmail());
             throw new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.");
         }
         
         // 3. LOCAL 계정만 로그인 가능 (카카오는 별도 처리)
         if (user.getProvider() != User.Provider.LOCAL) {
+            log.warn("로그인 실패: LOCAL 계정이 아님 - userId={}, email={}, provider={}", 
+                    user.getId(), user.getEmail(), user.getProvider());
             throw new IllegalArgumentException("해당 계정은 " + user.getProvider().name() + " 로그인이 필요합니다.");
         }
 
@@ -645,7 +680,9 @@ public class AuthService {
         
         // 3. 카카오 ID로 사용자 조회
         String socialId = String.valueOf(kakaoUserInfo.getId());
-        String email = kakaoUserInfo.getKakaoAccount() != null ? kakaoUserInfo.getKakaoAccount().getEmail() : null;
+        String rawEmail = kakaoUserInfo.getKakaoAccount() != null ? kakaoUserInfo.getKakaoAccount().getEmail() : null;
+        // 이메일 정규화 (소문자 변환 및 공백 제거)
+        String email = rawEmail != null ? rawEmail.trim().toLowerCase() : null;
         // 이름 (name) 필드 사용 (필수 동의 항목, 닉네임은 사용 안 함)
         String name = kakaoUserInfo.getKakaoAccount() != null ? kakaoUserInfo.getKakaoAccount().getName() : null;
         String phone = kakaoUserInfo.getKakaoAccount() != null ? kakaoUserInfo.getKakaoAccount().getPhoneNumber() : null;

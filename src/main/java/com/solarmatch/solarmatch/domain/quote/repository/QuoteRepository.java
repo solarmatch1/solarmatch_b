@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -66,5 +67,32 @@ public interface QuoteRepository extends JpaRepository<Quote, Integer> {
      */
     Page<Quote> findByStatusAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(
             Quote.Status status, Pageable pageable);
+
+    /**
+     * 파트너가 입찰한 견적 목록 조회 (ID 목록으로)
+     */
+    @Query("SELECT q FROM Quote q WHERE q.id IN :quoteIds AND q.isActive = true AND q.deletedAt IS NULL ORDER BY q.bidStartDate DESC")
+    Page<Quote> findByIdInAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(
+            @Param("quoteIds") List<Integer> quoteIds, Pageable pageable);
+
+    /**
+     * 활성화되고 삭제되지 않은 모든 견적 조회
+     */
+    @Query("SELECT q FROM Quote q WHERE q.isActive = true AND q.deletedAt IS NULL ORDER BY q.bidStartDate DESC")
+    Page<Quote> findAllActiveQuotesOrderByBidStartDateDesc(Pageable pageable);
+
+    /**
+     * 상태, 설치 방식, 구조 타입으로 견적 목록 조회 (동적 필터링)
+     */
+    @Query("SELECT q FROM Quote q WHERE q.isActive = true AND q.deletedAt IS NULL " +
+           "AND (:status IS NULL OR q.status = :status) " +
+           "AND (:installationType IS NULL OR q.installationType = :installationType) " +
+           "AND (:structureType IS NULL OR q.structureType = :structureType) " +
+           "ORDER BY q.bidStartDate DESC")
+    Page<Quote> findQuotesWithFilters(
+            @Param("status") Quote.Status status,
+            @Param("installationType") Quote.InstallationType installationType,
+            @Param("structureType") Quote.StructureType structureType,
+            Pageable pageable);
 }
 

@@ -44,6 +44,42 @@ public class Bid {
     private Double bidPrice;
 
     /**
+     * 태양광 모듈
+     */
+    @Column(name = "solar_module", length = 200)
+    private String solarModule;
+
+    /**
+     * 태양광 모듈 제조국 (국내산/해외산)
+     */
+    @Column(name = "solar_module_origin", length = 20)
+    private String solarModuleOrigin;
+
+    /**
+     * 인버터
+     */
+    @Column(name = "inverter", length = 200)
+    private String inverter;
+
+    /**
+     * 인버터 제조국 (국내산/해외산)
+     */
+    @Column(name = "inverter_origin", length = 20)
+    private String inverterOrigin;
+
+    /**
+     * 구조물
+     */
+    @Column(name = "structure", length = 200)
+    private String structure;
+
+    /**
+     * A/S 정보
+     */
+    @Column(name = "as_info", columnDefinition = "TEXT")
+    private String asInfo;
+
+    /**
      * 입찰 메모
      */
     @Column(columnDefinition = "TEXT")
