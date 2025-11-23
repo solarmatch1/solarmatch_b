@@ -618,8 +618,8 @@ public class AuthService {
         // 3. 카카오 ID로 사용자 조회
         String socialId = String.valueOf(kakaoUserInfo.getId());
         String email = kakaoUserInfo.getKakaoAccount() != null ? kakaoUserInfo.getKakaoAccount().getEmail() : null;
-        String name = kakaoUserInfo.getKakaoAccount() != null && kakaoUserInfo.getKakaoAccount().getProfile() != null
-                ? kakaoUserInfo.getKakaoAccount().getProfile().getNickname() : null;
+        // 이름 (name) 필드 사용 (필수 동의 항목, 닉네임은 사용 안 함)
+        String name = kakaoUserInfo.getKakaoAccount() != null ? kakaoUserInfo.getKakaoAccount().getName() : null;
         String phone = kakaoUserInfo.getKakaoAccount() != null ? kakaoUserInfo.getKakaoAccount().getPhoneNumber() : null;
         
         Optional<User> existingUser = userRepository.findBySocialIdAndProvider(socialId, User.Provider.KAKAO);

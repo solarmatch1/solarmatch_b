@@ -92,8 +92,12 @@ public class KakaoOAuthService {
         HttpEntity<String> request = new HttpEntity<>(headers);
         
         try {
+            // 카카오 사용자 정보 API 호출 (property_keys 파라미터 추가하여 닉네임 포함)
+            String urlWithParams = userInfoUri + "?property_keys=[\"kakao_account.profile.nickname\",\"kakao_account.email\",\"kakao_account.phone_number\"]";
+            log.info("카카오 사용자 정보 조회 URL: {}", urlWithParams);
+            
             ResponseEntity<KakaoUserInfoResponse> response = restTemplate.exchange(
-                userInfoUri,
+                urlWithParams,
                 HttpMethod.GET,
                 request,
                 KakaoUserInfoResponse.class
@@ -102,7 +106,18 @@ public class KakaoOAuthService {
             if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
                 KakaoUserInfoResponse userInfo = response.getBody();
                 if (userInfo.getId() != null) {
-                    log.info("카카오 사용자 정보 조회 성공: id={}", userInfo.getId());
+                    // 디버깅용 로그 - 카카오에서 받은 정보 확인
+                    if (userInfo.getKakaoAccount() != null) {
+                        log.info("카카오 사용자 정보 조회 성공: id={}, email={}, name={}, phone={}, profile={}, nickname={}", 
+                                userInfo.getId(),
+                                userInfo.getKakaoAccount().getEmail(),
+                                userInfo.getKakaoAccount().getName(),
+                                userInfo.getKakaoAccount().getPhoneNumber(),
+                                userInfo.getKakaoAccount().getProfile() != null ? "있음" : "없음",
+                                userInfo.getKakaoAccount().getProfile() != null ? userInfo.getKakaoAccount().getProfile().getNickname() : "null");
+                    } else {
+                        log.info("카카오 사용자 정보 조회 성공: id={}, kakaoAccount=null", userInfo.getId());
+                    }
                     return userInfo;
                 }
             }

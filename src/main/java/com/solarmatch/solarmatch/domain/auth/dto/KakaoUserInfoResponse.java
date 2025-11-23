@@ -13,6 +13,7 @@ public class KakaoUserInfoResponse {
     @Data
     public static class KakaoAccount {
         private String email;
+        private String name;  // 이름 (필수 동의 항목)
         private Profile profile;
         
         @JsonProperty("phone_number")
