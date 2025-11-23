@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "04. 사용자 - 인증", description = "회원가입 및 로그인 관련 API")
+@Tag(name = "05. 사용자 - 인증", description = "회원가입 및 로그인 관련 API")
 public class AuthController {
     
     private final AuthService authService;

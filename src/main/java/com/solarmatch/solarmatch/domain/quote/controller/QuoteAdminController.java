@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/admin/quote")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "06. 관리자 - 견적 관리", description = "관리자 견적 관리 API")
+@Tag(name = "04. 관리자 - 견적 관리", description = "관리자 견적 관리 API")
 public class QuoteAdminController {
 
     private final QuoteService quoteService;

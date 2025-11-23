@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/email")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "07. 사용자 - 이메일 인증", description = "이메일 인증 관련 API")
+@Tag(name = "09. 사용자 - 이메일 인증", description = "이메일 인증 관련 API")
 public class EmailController {
     
     private final EmailService emailService;

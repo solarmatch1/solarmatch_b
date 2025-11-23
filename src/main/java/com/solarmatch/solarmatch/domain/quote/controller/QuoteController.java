@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/quote")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "05. 사용자 - 견적", description = "견적 요청 및 조회 API")
+@Tag(name = "07. 사용자 - 견적", description = "견적 요청 및 조회 API")
 public class QuoteController {
 
     private final QuoteService quoteService;

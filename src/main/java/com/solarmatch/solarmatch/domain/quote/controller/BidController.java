@@ -23,7 +23,7 @@ import java.util.List;
 @RequestMapping("/api/bid")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "07. 파트너 - 입찰", description = "파트너 입찰 API")
+@Tag(name = "12. 파트너 - 입찰", description = "파트너 입찰 API")
 public class BidController {
 
     private final BidService bidService;

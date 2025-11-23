@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/qna")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "06. 사용자 - QnA", description = "사용자 QnA API")
+@Tag(name = "08. 사용자 - QnA", description = "사용자 QnA API")
 public class QnaController {
 
     private final QnaService qnaService;
