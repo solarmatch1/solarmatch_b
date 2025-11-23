@@ -673,7 +673,7 @@ public class AuthService {
             // 주의: expiresAt을 충분히 길게 설정 (회원가입 API는 createdAt + 10분을 체크)
             EmailVerification emailVerification = EmailVerification.builder()
                 .email(email)
-                .code("KAKAO_VERIFIED")  // 카카오 인증 표시
+                .code("KAKAO")  // 카카오 인증 표시 (6자 이내)
                 .isVerified(true)
                 .createdAt(now)
                 .expiresAt(now.plusMinutes(30))  // 30분 후 만료 (충분한 시간 확보)
@@ -687,7 +687,7 @@ public class AuthService {
             // 주의: expiresAt을 충분히 길게 설정 (회원가입 API는 createdAt + 10분을 체크)
             SmsVerification smsVerification = SmsVerification.builder()
                 .phoneNumber(phone)
-                .code("KAKAO_VERIFIED")  // 카카오 인증 표시
+                .code("KAKAO")  // 카카오 인증 표시 (6자 이내)
                 .isVerified(true)
                 .createdAt(now)
                 .expiresAt(now.plusMinutes(30))  // 30분 후 만료 (충분한 시간 확보)

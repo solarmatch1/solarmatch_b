@@ -47,6 +47,12 @@ public class KakaoOAuthService {
         params.add("code", code);
         params.add("client_secret", clientSecret);
         
+        // 디버깅용 로그 (민감 정보는 마스킹)
+        log.info("카카오 토큰 발급 요청 - client_id: {}, redirect_uri: {}, code: {}...", 
+                clientId != null ? clientId.substring(0, Math.min(10, clientId.length())) + "..." : "null",
+                redirectUri,
+                code != null && code.length() > 10 ? code.substring(0, 10) + "..." : code);
+        
         HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(params, headers);
         
         try {
@@ -62,7 +68,13 @@ public class KakaoOAuthService {
                 }
             }
             
+            log.error("카카오 토큰 발급 실패 - Status: {}, Body: {}", 
+                    response.getStatusCode(), response.getBody());
             throw new RuntimeException("카카오 토큰 발급 실패: " + response.getStatusCode());
+        } catch (org.springframework.web.client.HttpClientErrorException e) {
+            log.error("카카오 토큰 발급 실패 (HTTP 에러) - Status: {}, Response: {}", 
+                    e.getStatusCode(), e.getResponseBodyAsString());
+            throw new RuntimeException("카카오 로그인에 실패했습니다: " + e.getStatusCode() + " - " + e.getResponseBodyAsString(), e);
         } catch (Exception e) {
             log.error("카카오 토큰 발급 실패: {}", e.getMessage(), e);
             throw new RuntimeException("카카오 로그인에 실패했습니다: " + e.getMessage(), e);
