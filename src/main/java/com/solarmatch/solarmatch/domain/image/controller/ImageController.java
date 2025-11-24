@@ -113,12 +113,13 @@ public class ImageController {
                       "- QUOTE: quotes/{userId} (사용자별 폴더)\n" +
                       "- OTHER: images\n\n" +
                       "**응답:**\n" +
-                      "- 업로드된 이미지의 ID 목록 (견적 사진인 경우 이 ID들을 `imageIds` 배열에 추가)\n\n" +
+                      "- 업로드된 이미지 정보 목록 (각 이미지의 ID와 S3 URL 포함)\n" +
+                      "- 견적 사진인 경우 이 ID들을 `imageIds` 배열에 추가\n\n" +
                       "**참고:**\n" +
                       "- 로고 이미지는 `/api/image/partner/logo` 엔드포인트를 사용하세요.\n" +
                       "- 실제 API는 다중 파일 업로드를 완벽하게 지원합니다."
     )
-    public ResponseEntity<ApiResponse<List<Integer>>> uploadImages(
+    public ResponseEntity<ApiResponse<List<ImageUploadResponse>>> uploadImages(
             @RequestParam("files") MultipartFile[] files,
             @Parameter(
                 description = "이미지 타입",
@@ -172,8 +173,8 @@ public class ImageController {
                 }
             }
             
-            // 각 파일을 업로드하고 ID 수집
-            List<Integer> imageIds = new ArrayList<>();
+            // 각 파일을 업로드하고 응답 데이터 수집
+            List<ImageUploadResponse> uploadResults = new ArrayList<>();
             for (MultipartFile file : files) {
                 if (file.isEmpty()) {
                     log.warn("빈 파일 건너뛰기: {}", file.getOriginalFilename());
@@ -182,22 +183,26 @@ public class ImageController {
                 
                 try {
                     Image image = imageService.uploadAndSaveImageByType(file, imageType, userId);
-                    imageIds.add(image.getId());
-                    log.debug("이미지 업로드 성공 - imageId: {}, filename: {}", image.getId(), file.getOriginalFilename());
+                    uploadResults.add(ImageUploadResponse.builder()
+                            .id(image.getId())
+                            .url(image.getUrl())
+                            .build());
+                    log.debug("이미지 업로드 성공 - imageId: {}, url: {}, filename: {}", 
+                            image.getId(), image.getUrl(), file.getOriginalFilename());
                 } catch (Exception e) {
                     log.error("개별 이미지 업로드 실패: filename={}, error={}", file.getOriginalFilename(), e.getMessage());
                     // 개별 파일 실패 시에도 다른 파일은 계속 처리
                 }
             }
             
-            if (imageIds.isEmpty()) {
+            if (uploadResults.isEmpty()) {
                 return ResponseEntity.badRequest()
                         .body(ApiResponse.error("업로드에 성공한 이미지가 없습니다."));
             }
             
-            log.info("다중 이미지 업로드 성공 - 업로드된 파일 수: {}/{}, imageIds: {}", imageIds.size(), files.length, imageIds);
+            log.info("다중 이미지 업로드 성공 - 업로드된 파일 수: {}/{}, results: {}", uploadResults.size(), files.length, uploadResults);
             return ResponseEntity.ok(
-                ApiResponse.success("이미지가 업로드되었습니다.", imageIds)
+                ApiResponse.success("이미지가 업로드되었습니다.", uploadResults)
             );
             
         } catch (IllegalArgumentException e) {
@@ -266,6 +271,22 @@ public class ImageController {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("이미지 URL 조회 중 오류가 발생했습니다."));
         }
+    }
+    
+    /**
+     * 이미지 업로드 응답 DTO
+     */
+    @lombok.Data
+    @lombok.Builder
+    @lombok.NoArgsConstructor
+    @lombok.AllArgsConstructor
+    @io.swagger.v3.oas.annotations.media.Schema(description = "이미지 업로드 응답")
+    public static class ImageUploadResponse {
+        @io.swagger.v3.oas.annotations.media.Schema(description = "이미지 ID", example = "1")
+        private Integer id;
+        
+        @io.swagger.v3.oas.annotations.media.Schema(description = "이미지 URL (S3)", example = "https://solarmatch-images.s3.ap-northeast-2.amazonaws.com/quotes/7/uuid.jpg")
+        private String url;
     }
     
     /**
