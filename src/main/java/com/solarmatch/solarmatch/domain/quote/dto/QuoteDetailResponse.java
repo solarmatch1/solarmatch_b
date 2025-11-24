@@ -140,7 +140,7 @@ public class QuoteDetailResponse {
         @Schema(description = "전체 개수", example = "25")
         private Long total;
 
-        @Schema(description = "현재 페이지 (0부터 시작)", example = "0")
+        @Schema(description = "현재 페이지 (1부터 시작)", example = "1")
         private Integer page;
 
         @Schema(description = "페이지 크기", example = "9")

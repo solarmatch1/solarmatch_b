@@ -115,7 +115,7 @@ public class QuoteController {
                           "    - `myBidId`: `null`\n\n" +
                           "**파라미터:**\n" +
                           "- `quoteId`: 견적 ID (필수)\n" +
-                          "- `page`: 입찰 목록 페이지 번호 (0부터 시작, 기본값: 0)\n" +
+                          "- `page`: 입찰 목록 페이지 번호 (1부터 시작, 기본값: 1)\n" +
                           "- `size`: 입찰 목록 페이지 크기 (기본값: 9)\n\n" +
                           "**사용 예시:**\n" +
                           "- 일반 사용자: 견적 상세 정보와 모든 파트너의 입찰 목록을 확인\n" +
@@ -125,8 +125,8 @@ public class QuoteController {
             @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Parameter(description = "견적 ID", example = "1")
             @PathVariable Integer quoteId,
-            @Parameter(description = "입찰 목록 페이지 번호 (0부터 시작)", example = "0")
-            @RequestParam(required = false, defaultValue = "0") Integer page,
+            @Parameter(description = "입찰 목록 페이지 번호 (1부터 시작)", example = "1")
+            @RequestParam(required = false, defaultValue = "1") Integer page,
             @Parameter(description = "입찰 목록 페이지 크기", example = "9")
             @RequestParam(required = false, defaultValue = "9") Integer size) {
         try {
@@ -139,6 +139,12 @@ public class QuoteController {
             String token = authHeader.replace("Bearer ", "");
             Integer userId = jwtUtil.getUserIdFromToken(token);
             String role = jwtUtil.getRoleFromToken(token);
+
+            // 페이지 번호 유효성 검사
+            if (page < 1) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("페이지 번호는 1 이상이어야 합니다."));
+            }
 
             QuoteDetailResponse response = quoteService.getQuoteDetail(quoteId, userId, role, page, size);
             return ResponseEntity.ok(ApiResponse.success("견적 조회에 성공했습니다.", response));

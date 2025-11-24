@@ -153,7 +153,8 @@ public class QuoteService {
                 .build();
 
         // 입찰 목록 조회 (페이지네이션)
-        Pageable bidPageable = org.springframework.data.domain.PageRequest.of(page, size);
+        // 페이지는 1부터 시작하므로 0부터 시작하는 인덱스로 변환
+        Pageable bidPageable = org.springframework.data.domain.PageRequest.of(page - 1, size);
         Page<Bid> bidPage = bidRepository.findByQuoteIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(quoteId, bidPageable);
 
         // 입찰 요약 정보 변환
