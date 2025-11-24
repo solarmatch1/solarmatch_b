@@ -164,7 +164,7 @@ public class QuoteController {
                           "- `structureType`: 구조 타입 필터 (residential-solar, commercial-ppa, maintenance-as, insurance-warranty, mowing-drone)\n" +
                           "- `myApplication`: 내 신청만 보기 (일반 사용자) 또는 내 입찰만 보기 (파트너)\n\n" +
                           "**페이지네이션:**\n" +
-                          "- `page`: 페이지 번호 (0부터 시작, 기본값: 0)\n" +
+                          "- `page`: 페이지 번호 (1부터 시작, 기본값: 1)\n" +
                           "- `size`: 페이지 크기 (기본값: 10)\n\n" +
                           "**응답에 포함되는 상태 (status) 정보:**\n" +
                           "- `WAITING` (입찰대기): 파트너들의 입찰을 기다리는 상태\n" +
@@ -185,8 +185,8 @@ public class QuoteController {
             @RequestParam(required = false) String structureType,
             @Parameter(description = "내 신청만 보기", example = "false")
             @RequestParam(required = false, defaultValue = "false") Boolean myApplication,
-            @Parameter(description = "페이지 번호 (0부터 시작)", example = "0")
-            @RequestParam(required = false, defaultValue = "0") Integer page,
+            @Parameter(description = "페이지 번호 (1부터 시작)", example = "1")
+            @RequestParam(required = false, defaultValue = "1") Integer page,
             @Parameter(description = "페이지 크기", example = "10")
             @RequestParam(required = false, defaultValue = "10") Integer size) {
         try {
@@ -200,7 +200,14 @@ public class QuoteController {
             Integer userId = jwtUtil.getUserIdFromToken(token);
             String role = jwtUtil.getRoleFromToken(token);
 
-            Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "bidStartDate"));
+            // 페이지 번호 유효성 검사
+            if (page < 1) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("페이지 번호는 1 이상이어야 합니다."));
+            }
+
+            // 페이지는 1부터 시작하므로 0부터 시작하는 인덱스로 변환
+            Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "bidStartDate"));
             Page<QuoteResponse> quotePage = quoteService.getQuotes(
                     installationType, structureType, null, myApplication, userId, role, pageable);
 

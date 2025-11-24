@@ -39,7 +39,7 @@ public class QuoteAdminController {
                           "- `installationType`: 설치 방식 필터\n" +
                           "- `structureType`: 구조 타입 필터\n\n" +
                           "**페이지네이션:**\n" +
-                          "- `page`: 페이지 번호 (0부터 시작, 기본값: 0)\n" +
+                          "- `page`: 페이지 번호 (1부터 시작, 기본값: 1)\n" +
                           "- `size`: 페이지 크기 (기본값: 10)"
     )
     public ResponseEntity<ApiResponse<PageResponse<QuoteResponse>>> getQuotes(
@@ -48,14 +48,21 @@ public class QuoteAdminController {
             @RequestParam(required = false) String installationType,
             @Parameter(description = "구조 타입 필터", example = "residential-solar")
             @RequestParam(required = false) String structureType,
-            @Parameter(description = "페이지 번호 (0부터 시작)", example = "0")
-            @RequestParam(required = false, defaultValue = "0") Integer page,
+            @Parameter(description = "페이지 번호 (1부터 시작)", example = "1")
+            @RequestParam(required = false, defaultValue = "1") Integer page,
             @Parameter(description = "페이지 크기", example = "10")
             @RequestParam(required = false, defaultValue = "10") Integer size) {
         try {
             // TODO: 관리자 권한 확인 필요
 
-            Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "bidStartDate"));
+            // 페이지 번호 유효성 검사
+            if (page < 1) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("페이지 번호는 1 이상이어야 합니다."));
+            }
+
+            // 페이지는 1부터 시작하므로 0부터 시작하는 인덱스로 변환
+            Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "bidStartDate"));
             Page<QuoteResponse> quotePage = quoteService.getQuotes(
                     installationType, structureType, null, false, null, null, pageable);
 
