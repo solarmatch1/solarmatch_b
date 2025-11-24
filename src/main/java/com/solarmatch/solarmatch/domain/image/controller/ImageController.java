@@ -15,6 +15,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/image")
 @RequiredArgsConstructor
@@ -92,46 +95,45 @@ public class ImageController {
     }
     
     /**
-     * 일반 이미지 업로드 (다양한 용도)
+     * 일반 이미지 업로드 (다중 파일)
      */
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
-        summary = "일반 이미지 업로드",
-        description = "이미지를 S3에 업로드하고 이미지 ID를 반환합니다.\n\n" +
+        summary = "일반 이미지 업로드 (다중 파일)",
+        description = "여러 이미지를 S3에 업로드하고 이미지 ID 목록을 반환합니다.\n\n" +
                       "**지원 형식:**\n" +
                       "- jpg, jpeg, png, gif, webp\n" +
-                      "- 최대 크기: 5MB\n\n" +
+                      "- 최대 크기: 5MB (파일당)\n\n" +
                       "**파라미터:**\n" +
-                      "- file: 업로드할 이미지 파일 (필수)\n" +
-                      "- type: 이미지 타입 (필수) - LOGO, CASE_STUDY, QUOTE, OTHER\n\n" +
+                      "- files: 업로드할 이미지 파일들 (필수, 다중 파일 가능)\n" +
+                      "  - ⚠️ Swagger UI 제한: Swagger UI에서는 파일 배열을 직접 선택할 수 없습니다\n" +
+                      "- type: 이미지 타입 (필수) - CASE_STUDY, QUOTE, OTHER\n\n" +
                       "**타입별 폴더 자동 설정:**\n" +
-                      "- LOGO: partners/logo/{userId} (파트너 폴더 안, 사용자별)\n" +
                       "- CASE_STUDY: partners/case-study/{partnerId} (파트너 폴더 안, 파트너별)\n" +
                       "- QUOTE: quotes/{userId} (사용자별 폴더)\n" +
                       "- OTHER: images\n\n" +
                       "**응답:**\n" +
-                      "- 업로드된 이미지의 ID (견적 사진인 경우 이 ID를 `imageIds` 배열에 추가)"
+                      "- 업로드된 이미지의 ID 목록 (견적 사진인 경우 이 ID들을 `imageIds` 배열에 추가)\n\n" +
+                      "**참고:**\n" +
+                      "- 로고 이미지는 `/api/image/partner/logo` 엔드포인트를 사용하세요.\n" +
+                      "- 실제 API는 다중 파일 업로드를 완벽하게 지원합니다."
     )
-    public ResponseEntity<ApiResponse<Integer>> uploadImage(
-            @Parameter(
-                description = "업로드할 이미지 파일",
-                required = true
-            )
-            @RequestParam("file") MultipartFile file,
+    public ResponseEntity<ApiResponse<List<Integer>>> uploadImages(
+            @RequestParam("files") MultipartFile[] files,
             @Parameter(
                 description = "이미지 타입",
                 example = "QUOTE",
                 required = true,
                 schema = @io.swagger.v3.oas.annotations.media.Schema(
                     type = "string",
-                    allowableValues = {"LOGO", "CASE_STUDY", "QUOTE", "OTHER"}
+                    allowableValues = {"CASE_STUDY", "QUOTE", "OTHER"}
                 )
             )
             @RequestParam("type") String imageTypeStr,
             @Parameter(hidden = true) @RequestHeader(value = "Authorization", required = false) String authHeader) {
         
         // 파일 검증
-        if (file.isEmpty()) {
+        if (files == null || files.length == 0) {
             log.warn("파일이 비어있음");
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error("파일이 비어있습니다. 유효한 이미지 파일을 업로드해주세요."));
@@ -144,11 +146,17 @@ public class ImageController {
         } catch (IllegalArgumentException e) {
             log.warn("유효하지 않은 이미지 타입: {}", imageTypeStr);
             return ResponseEntity.badRequest()
-                    .body(ApiResponse.error("유효하지 않은 이미지 타입입니다. (LOGO, CASE_STUDY, QUOTE, OTHER 중 하나를 선택해주세요)"));
+                    .body(ApiResponse.error("유효하지 않은 이미지 타입입니다. (CASE_STUDY, QUOTE, OTHER 중 하나를 선택해주세요)"));
         }
         
-        log.info("이미지 업로드 요청: filename={}, type={}, size={}", 
-                file.getOriginalFilename(), imageType, file.getSize());
+        // LOGO 타입은 허용하지 않음
+        if (imageType == Image.ImageType.LOGO) {
+            log.warn("LOGO 타입은 이 엔드포인트에서 사용할 수 없음");
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("LOGO 타입은 이 엔드포인트에서 사용할 수 없습니다. /api/image/partner/logo 엔드포인트를 사용하세요."));
+        }
+        
+        log.info("다중 이미지 업로드 요청: 파일 개수={}, type={}", files.length, imageType);
         
         try {
             // Bearer 토큰에서 사용자 ID 추출 (선택적)
@@ -164,12 +172,32 @@ public class ImageController {
                 }
             }
             
-            // 이미지 업로드 및 저장 (타입에 따라 폴더 자동 설정)
-            Image image = imageService.uploadAndSaveImageByType(file, imageType, userId);
+            // 각 파일을 업로드하고 ID 수집
+            List<Integer> imageIds = new ArrayList<>();
+            for (MultipartFile file : files) {
+                if (file.isEmpty()) {
+                    log.warn("빈 파일 건너뛰기: {}", file.getOriginalFilename());
+                    continue;
+                }
+                
+                try {
+                    Image image = imageService.uploadAndSaveImageByType(file, imageType, userId);
+                    imageIds.add(image.getId());
+                    log.debug("이미지 업로드 성공 - imageId: {}, filename: {}", image.getId(), file.getOriginalFilename());
+                } catch (Exception e) {
+                    log.error("개별 이미지 업로드 실패: filename={}, error={}", file.getOriginalFilename(), e.getMessage());
+                    // 개별 파일 실패 시에도 다른 파일은 계속 처리
+                }
+            }
             
-            log.info("이미지 업로드 성공 - imageId: {}, type: {}, userId: {}", image.getId(), imageType, userId);
+            if (imageIds.isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("업로드에 성공한 이미지가 없습니다."));
+            }
+            
+            log.info("다중 이미지 업로드 성공 - 업로드된 파일 수: {}/{}, imageIds: {}", imageIds.size(), files.length, imageIds);
             return ResponseEntity.ok(
-                ApiResponse.success("이미지가 업로드되었습니다.", image.getId())
+                ApiResponse.success("이미지가 업로드되었습니다.", imageIds)
             );
             
         } catch (IllegalArgumentException e) {
