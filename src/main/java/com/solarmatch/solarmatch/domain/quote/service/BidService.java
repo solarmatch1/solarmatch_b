@@ -87,7 +87,7 @@ public class BidService {
                 .structure(request.getStructure())
                 .asInfo(request.getAsInfo())
                 .memo(request.getMemo())
-                .status(Bid.Status.PENDING)
+                .status(Bid.Status.WAITING)
                 .build();
 
         bid = bidRepository.save(bid);
@@ -156,16 +156,16 @@ public class BidService {
         }
 
         // 이미 수락된 입찰이 있는지 확인
-        boolean hasAcceptedBid = bidRepository.findByQuoteIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(quote.getId())
+        boolean hasCompletedBid = bidRepository.findByQuoteIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(quote.getId())
                 .stream()
-                .anyMatch(b -> b.getStatus() == Bid.Status.ACCEPTED);
+                .anyMatch(b -> b.getStatus() == Bid.Status.COMPLETED);
 
-        if (hasAcceptedBid) {
+        if (hasCompletedBid) {
             throw new IllegalArgumentException("이미 수락된 입찰이 있습니다.");
         }
 
         // 입찰 수락 처리
-        bid.setStatus(Bid.Status.ACCEPTED);
+        bid.setStatus(Bid.Status.COMPLETED);
         bid = bidRepository.save(bid);
 
         // 견적 상태를 입찰완료로 변경
@@ -194,7 +194,7 @@ public class BidService {
         }
 
         // 이미 수락된 입찰은 취소 불가
-        if (bid.getStatus() == Bid.Status.ACCEPTED) {
+        if (bid.getStatus() == Bid.Status.COMPLETED) {
             throw new IllegalArgumentException("수락된 입찰은 취소할 수 없습니다.");
         }
 

@@ -91,7 +91,7 @@ public class Bid {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default
-    private Status status = Status.PENDING;
+    private Status status = Status.WAITING;
 
     /**
      * 활성화 여부
@@ -149,10 +149,9 @@ public class Bid {
      * 입찰 상태
      */
     public enum Status {
-        PENDING,    // 대기 중
-        ACCEPTED,   // 수락됨
-        REJECTED,   // 거절됨
-        CANCELED    // 취소됨
+        WAITING,    // 입찰대기
+        COMPLETED,  // 계약완료
+        CANCELED    // 입찰취소
     }
 }
 
