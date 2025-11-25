@@ -119,7 +119,7 @@ public class QuoteResponse {
             case WAITING -> "입찰대기";
             case COMPLETED -> "입찰완료";
             case CLOSED -> "입찰마감";
-            case CANCELLED -> "입찰취소";
+            case CANCELED -> "입찰취소";
         };
     }
 }

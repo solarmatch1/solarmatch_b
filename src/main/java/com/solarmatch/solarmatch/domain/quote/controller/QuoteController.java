@@ -176,7 +176,7 @@ public class QuoteController {
                           "- `WAITING` (입찰대기): 파트너들의 입찰을 기다리는 상태\n" +
                           "- `COMPLETED` (입찰완료): 입찰이 완료된 상태\n" +
                           "- `CLOSED` (입찰마감): 입찰이 마감된 상태\n" +
-                          "- `CANCELLED` (입찰취소): 견적이 취소된 상태\n\n" +
+                          "- `CANCELED` (입찰취소): 견적이 취소된 상태\n\n" +
                           "**참고:**\n" +
                           "- 파트너 계정도 견적 목록을 조회할 수 있습니다.\n" +
                           "- `myApplication=true`일 때:\n" +

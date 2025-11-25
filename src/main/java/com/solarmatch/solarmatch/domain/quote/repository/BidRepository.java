@@ -41,6 +41,15 @@ public interface BidRepository extends JpaRepository<Bid, Integer> {
     Optional<Bid> findByQuoteIdAndPartnerIdAndIsActiveTrueAndDeletedAtIsNull(Integer quoteId, Integer partnerId);
 
     /**
+     * 견적과 파트너로 활성 입찰 조회 (취소되지 않은 입찰만, hasMyBid 확인용)
+     */
+    @Query("SELECT b FROM Bid b WHERE b.quote.id = :quoteId AND b.partner.id = :partnerId " +
+           "AND b.isActive = true AND b.deletedAt IS NULL AND b.status != 'CANCELED'")
+    Optional<Bid> findActiveBidByQuoteIdAndPartnerId(
+            @Param("quoteId") Integer quoteId,
+            @Param("partnerId") Integer partnerId);
+
+    /**
      * 견적별 입찰 개수 조회
      */
     @Query("SELECT COUNT(b) FROM Bid b WHERE b.quote.id = :quoteId AND b.isActive = true AND b.deletedAt IS NULL")

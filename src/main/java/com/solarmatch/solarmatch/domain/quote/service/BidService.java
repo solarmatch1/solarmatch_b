@@ -199,7 +199,7 @@ public class BidService {
         }
 
         // 입찰 취소 처리
-        bid.setStatus(Bid.Status.CANCELLED);
+        bid.setStatus(Bid.Status.CANCELED);
         bidRepository.save(bid);
 
         log.info("입찰 취소 완료 - bidId: {}", bid.getId());

@@ -92,7 +92,7 @@ public class BidResponse {
             case PENDING -> "대기 중";
             case ACCEPTED -> "수락됨";
             case REJECTED -> "거절됨";
-            case CANCELLED -> "취소됨";
+            case CANCELED -> "취소됨";
         };
     }
 }

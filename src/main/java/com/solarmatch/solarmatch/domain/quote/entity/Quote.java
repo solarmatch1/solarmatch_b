@@ -276,7 +276,7 @@ public class Quote {
         WAITING,    // 입찰대기
         COMPLETED,  // 입찰완료
         CLOSED,     // 입찰마감
-        CANCELLED   // 입찰취소
+        CANCELED    // 입찰취소
     }
 }
 

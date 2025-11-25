@@ -187,14 +187,15 @@ public class QuoteService {
             isMyQuote = quote.getUser().getId().equals(userId);
         }
 
-        // 파트너 입찰 여부 확인
+        // 파트너 입찰 여부 확인 (취소되지 않은 입찰만)
         Boolean hasMyBid = null;
         Integer myBidId = null;
         if ("PARTNER".equals(role) && userId != null) {
             var partnerOpt = partnerRepository.findByUserIdAndDeletedAtIsNull(userId);
             if (partnerOpt.isPresent()) {
                 Integer partnerId = partnerOpt.get().getId();
-                var myBidOpt = bidRepository.findByQuoteIdAndPartnerIdAndIsActiveTrueAndDeletedAtIsNull(quoteId, partnerId);
+                // 취소되지 않은 활성 입찰만 조회
+                var myBidOpt = bidRepository.findActiveBidByQuoteIdAndPartnerId(quoteId, partnerId);
                 if (myBidOpt.isPresent()) {
                     hasMyBid = true;
                     myBidId = myBidOpt.get().getId();
@@ -221,7 +222,7 @@ public class QuoteService {
             case WAITING -> "입찰대기";
             case COMPLETED -> "입찰완료";
             case CLOSED -> "입찰마감";
-            case CANCELLED -> "입찰취소";
+            case CANCELED -> "입찰취소";
         };
     }
 
