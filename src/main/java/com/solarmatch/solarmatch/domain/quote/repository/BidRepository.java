@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,5 +51,16 @@ public interface BidRepository extends JpaRepository<Bid, Integer> {
      */
     @Query("SELECT DISTINCT b.quote.id FROM Bid b WHERE b.partner.id = :partnerId AND b.isActive = true AND b.deletedAt IS NULL")
     List<Integer> findQuoteIdsByPartnerId(@Param("partnerId") Integer partnerId);
+
+    /**
+     * 특정 날짜 범위 내 파트너의 입찰 개수 조회 (하루 최대 5개 제한용)
+     */
+    @Query("SELECT COUNT(b) FROM Bid b WHERE b.partner.id = :partnerId " +
+           "AND b.isActive = true AND b.deletedAt IS NULL " +
+           "AND b.createdAt >= :startDate AND b.createdAt < :endDate")
+    long countByPartnerIdAndCreatedAtBetween(
+            @Param("partnerId") Integer partnerId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate);
 }
 

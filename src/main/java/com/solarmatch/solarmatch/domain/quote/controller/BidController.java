@@ -38,7 +38,8 @@ public class BidController {
                           "**입찰 조건:**\n" +
                           "- 파트너가 승인된 상태여야 함\n" +
                           "- 견적이 마감되지 않아야 함\n" +
-                          "- 중복 입찰 불가"
+                          "- 하나의 견적당 입찰은 1개만 가능\n" +
+                          "- 하루 최대 5개의 입찰만 가능"
     )
     public ResponseEntity<ApiResponse<BidResponse>> createBid(
             @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,

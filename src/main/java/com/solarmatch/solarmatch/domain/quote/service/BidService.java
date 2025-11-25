@@ -16,6 +16,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -56,11 +59,21 @@ public class BidService {
             throw new IllegalArgumentException("승인된 파트너만 입찰할 수 있습니다.");
         }
 
-        // 중복 입찰 확인
+        // 중복 입찰 확인 (하나의 견적당 1개만 가능)
         bidRepository.findByQuoteIdAndPartnerIdAndIsActiveTrueAndDeletedAtIsNull(quoteId, partnerId)
                 .ifPresent(bid -> {
-                    throw new IllegalArgumentException("이미 입찰한 견적입니다.");
+                    throw new IllegalArgumentException("이미 입찰한 견적입니다. 하나의 견적당 입찰은 1개만 가능합니다.");
                 });
+
+        // 하루 최대 5개 입찰 제한 확인
+        LocalDate today = LocalDate.now();
+        LocalDateTime startOfDay = today.atStartOfDay();
+        LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
+
+        long todayBidCount = bidRepository.countByPartnerIdAndCreatedAtBetween(partnerId, startOfDay, endOfDay);
+        if (todayBidCount >= 5) {
+            throw new IllegalArgumentException("하루 최대 5개의 입찰만 가능합니다. (오늘 입찰 수: " + todayBidCount + "개)");
+        }
 
         // 입찰 생성
         Bid bid = Bid.builder()

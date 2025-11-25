@@ -33,7 +33,8 @@ public class CorsConfig {
                 "https://api.solarmatch.co.kr",
                 "https://www.solarmatch.co.kr",
                 "https://solarmatch.co.kr",
-                "https://admin.solarmatch.co.kr"
+                "https://admin.solarmatch.co.kr",
+                "https://solarmatch-monorepo-admin.vercel.app"
         ));
 
         // 허용할 HTTP 메서드
