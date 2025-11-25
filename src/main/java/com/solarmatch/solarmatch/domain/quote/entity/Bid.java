@@ -50,7 +50,7 @@ public class Bid {
     private String solarModule;
 
     /**
-     * 태양광 모듈 제조국 (국내산/해외산)
+     * 태양광 모듈 제조국 (국내산/중국산)
      */
     @Column(name = "solar_module_origin", length = 20)
     private String solarModuleOrigin;
@@ -62,7 +62,7 @@ public class Bid {
     private String inverter;
 
     /**
-     * 인버터 제조국 (국내산/해외산)
+     * 인버터 제조국 (국내산/중국산)
      */
     @Column(name = "inverter_origin", length = 20)
     private String inverterOrigin;

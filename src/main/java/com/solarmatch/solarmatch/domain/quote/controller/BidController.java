@@ -39,7 +39,11 @@ public class BidController {
                           "- 파트너가 승인된 상태여야 함\n" +
                           "- 견적이 마감되지 않아야 함\n" +
                           "- 하나의 견적당 입찰은 1개만 가능\n" +
-                          "- 하루 최대 5개의 입찰만 가능"
+                          "- 하루 최대 5개의 입찰만 가능\n\n" +
+                          "**응답의 status 필드:**\n" +
+                          "- `WAITING` (입찰대기): 입찰이 생성된 상태\n" +
+                          "- `COMPLETED` (계약완료): 유저가 입찰을 수락한 상태\n" +
+                          "- `CANCELED` (입찰취소): 파트너가 입찰을 취소한 상태"
     )
     public ResponseEntity<ApiResponse<BidResponse>> createBid(
             @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,

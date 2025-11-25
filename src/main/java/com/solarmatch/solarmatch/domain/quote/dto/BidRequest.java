@@ -16,13 +16,13 @@ public class BidRequest {
     @Schema(description = "태양광 모듈", example = "한화큐셀 Q.PEAK DUO BLK ML-G10+")
     private String solarModule;
 
-    @Schema(description = "태양광 모듈 제조국 (국내산/해외산)", example = "국내산", allowableValues = {"국내산", "해외산"})
+    @Schema(description = "태양광 모듈 제조국 (국내산/중국산)", example = "국내산", allowableValues = {"국내산", "중국산"})
     private String solarModuleOrigin;
 
     @Schema(description = "인버터", example = "삼성전자 인버터")
     private String inverter;
 
-    @Schema(description = "인버터 제조국 (국내산/해외산)", example = "국내산", allowableValues = {"국내산", "해외산"})
+    @Schema(description = "인버터 제조국 (국내산/중국산)", example = "국내산", allowableValues = {"국내산", "중국산"})
     private String inverterOrigin;
 
     @Schema(description = "구조물", example = "알루미늄 구조물")
