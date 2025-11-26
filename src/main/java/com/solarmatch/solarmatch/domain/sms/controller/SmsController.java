@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/sms")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "10. 사용자 - SMS 인증", description = "SMS 인증 관련 API")
+@Tag(name = "11. 사용자 - SMS 인증", description = "SMS 인증 관련 API")
 public class SmsController {
     
     private final SmsService smsService;

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/bid")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "13. 사용자 - 입찰", description = "사용자 입찰 조회 및 계약 API")
+@Tag(name = "14. 사용자 - 입찰", description = "사용자 입찰 조회 및 계약 API")
 public class UserBidController {
 
     private final BidService bidService;

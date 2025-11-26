@@ -1,6 +1,7 @@
 package com.solarmatch.solarmatch.domain.auth.dto;
 
 import com.solarmatch.solarmatch.domain.auth.entity.User;
+import com.solarmatch.solarmatch.domain.contract.dto.ContractCaseResponse;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -9,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 관리자용 회원 상세 응답 DTO
@@ -103,12 +105,15 @@ public class UserAdminDetailResponse {
 
         @Schema(description = "수정일", example = "2024-01-16T10:00:00")
         private LocalDateTime updatedAt;
+
+        @Schema(description = "시공 사례 목록 (계약건수별)")
+        private List<ContractCaseResponse> contractCases;
     }
 
     /**
      * Entity to DTO
      */
-    public static UserAdminDetailResponse from(User user, Partner partner, String logoUrl) {
+    public static UserAdminDetailResponse from(User user, Partner partner, String logoUrl, List<ContractCaseResponse> contractCases) {
         UserAdminDetailResponseBuilder builder = UserAdminDetailResponse.builder()
                 .id(user.getId())
                 .name(user.getName())
@@ -138,6 +143,7 @@ public class UserAdminDetailResponse {
                     .status(partner.getStatus().name())
                     .createdAt(partner.getCreatedAt())
                     .updatedAt(partner.getUpdatedAt())
+                    .contractCases(contractCases != null ? contractCases : List.of())
                     .build();
             builder.partnerInfo(partnerInfo);
         }

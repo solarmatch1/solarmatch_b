@@ -6,6 +6,8 @@ import com.solarmatch.solarmatch.domain.auth.dto.UserAdminListResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminUpdateRequest;
 import com.solarmatch.solarmatch.domain.auth.entity.User;
 import com.solarmatch.solarmatch.domain.auth.repository.UserRepository;
+import com.solarmatch.solarmatch.domain.contract.dto.ContractCaseResponse;
+import com.solarmatch.solarmatch.domain.contract.service.ContractService;
 import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
 import com.solarmatch.solarmatch.domain.partner.repository.PartnerRepository;
@@ -33,6 +35,7 @@ public class UserAdminService {
     private final PartnerRepository partnerRepository;
     private final ImageRepository imageRepository;
     private final AwsS3Config awsS3Config;
+    private final ContractService contractService;
 
     /**
      * 관리자용: 회원 목록 조회 (페이지네이션)
@@ -151,7 +154,16 @@ public class UserAdminService {
             
             log.info("관리자: 회원 상세 조회 - id={}, hasPartner={}", id, partner != null);
             String logoUrl = getLogoUrl(partner);
-            UserAdminDetailResponse response = UserAdminDetailResponse.from(user, partner, logoUrl);
+            
+            // 파트너인 경우 시공사례 조회
+            List<ContractCaseResponse> contractCases = null;
+            if (partner != null) {
+                contractCases = contractService.getContractCasesByPartner(partner.getId());
+                log.info("관리자: 시공사례 조회 완료 - partnerId={}, count={}", partner.getId(), 
+                        contractCases != null ? contractCases.size() : 0);
+            }
+            
+            UserAdminDetailResponse response = UserAdminDetailResponse.from(user, partner, logoUrl, contractCases);
             log.info("관리자: DTO 변환 완료 - id={}", id);
             return response;
         } catch (Exception e) {
@@ -265,7 +277,14 @@ public class UserAdminService {
         
         log.info("관리자: 회원 정보 수정 완료 - id={}", id);
         String logoUrl = getLogoUrl(partner);
-        return UserAdminDetailResponse.from(user, partner, logoUrl);
+        
+        // 파트너인 경우 시공사례 조회
+        List<ContractCaseResponse> contractCases = null;
+        if (partner != null) {
+            contractCases = contractService.getContractCasesByPartner(partner.getId());
+        }
+        
+        return UserAdminDetailResponse.from(user, partner, logoUrl, contractCases);
     }
     
     /**

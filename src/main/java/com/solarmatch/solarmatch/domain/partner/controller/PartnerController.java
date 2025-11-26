@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/partner")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "06. 사용자 - 파트너", description = "파트너 신청 API (사용자용)")
+@Tag(name = "07. 사용자 - 파트너", description = "파트너 신청 API (사용자용)")
 public class PartnerController {
 
     private final PartnerService partnerService;

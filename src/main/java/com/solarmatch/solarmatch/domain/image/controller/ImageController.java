@@ -22,7 +22,7 @@ import java.util.List;
 @RequestMapping("/api/image")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "11. 사용자 - 이미지 업로드", description = "이미지 업로드 API (S3)")
+@Tag(name = "12. 사용자 - 이미지 업로드", description = "이미지 업로드 API (S3)")
 public class ImageController {
     
     private final ImageService imageService;

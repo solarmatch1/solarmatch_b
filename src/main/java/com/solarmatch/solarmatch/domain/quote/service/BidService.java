@@ -1,5 +1,6 @@
 package com.solarmatch.solarmatch.domain.quote.service;
 
+import com.solarmatch.solarmatch.domain.contract.service.ContractService;
 import com.solarmatch.solarmatch.domain.image.entity.Image;
 import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
@@ -33,6 +34,7 @@ public class BidService {
     private final PartnerRepository partnerRepository;
     private final ImageRepository imageRepository;
     private final AwsS3Config awsS3Config;
+    private final ContractService contractService;
 
     /**
      * 입찰 생성
@@ -171,6 +173,15 @@ public class BidService {
         // 견적 상태를 입찰완료로 변경
         quote.setStatus(Quote.Status.COMPLETED);
         quoteRepository.save(quote);
+
+        // 계약 생성 (입찰 수락 시 자동 생성)
+        try {
+            contractService.createContract(bid);
+            log.info("계약 생성 완료 - bidId: {}", bid.getId());
+        } catch (Exception e) {
+            log.error("계약 생성 중 오류 발생 - bidId: {}, error: {}", bid.getId(), e.getMessage(), e);
+            // 계약 생성 실패해도 입찰 수락은 완료된 것으로 처리
+        }
 
         log.info("입찰 수락 완료 - bidId: {}, quoteId: {}", bid.getId(), quote.getId());
 
