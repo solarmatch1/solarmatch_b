@@ -175,18 +175,19 @@ public class ContractService {
 
         contract = contractRepository.save(contract);
 
-        // 시공 사진 삭제
+        // 시공 사진 삭제 (imageId로 삭제)
         if (request.getDeletePhotoIds() != null && !request.getDeletePhotoIds().isEmpty()) {
-            for (Integer photoId : request.getDeletePhotoIds()) {
-                contractPhotoRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(photoId)
+            for (Integer imageId : request.getDeletePhotoIds()) {
+                contractPhotoRepository.findByContractIdAndImageIdAndIsActiveTrueAndDeletedAtIsNull(contractId, imageId)
                         .ifPresent(photo -> {
-                            if (photo.getContract().getId().equals(contractId)) {
-                                photo.delete();
-                                contractPhotoRepository.save(photo);
-                                log.info("시공 사진 삭제 - contractPhotoId: {}", photoId);
-                            }
+                            photo.delete();
+                            contractPhotoRepository.save(photo);
+                            log.info("시공 사진 삭제 - contractPhotoId: {}, imageId: {}", 
+                                    photo.getId(), photo.getImage().getId());
                         });
             }
+            // 삭제 후 즉시 DB에 반영 (같은 트랜잭션 내 조회 시 반영되도록)
+            contractPhotoRepository.flush();
         }
 
         // 시공 사진 추가 (첫 번째로 추가된 사진이 자동으로 대표 사진)
@@ -242,8 +243,9 @@ public class ContractService {
                     return ContractCaseResponse.builder()
                             .contractId(contract.getId())
                             .title(buildBidName(quote))
-                            .location(quote.getBaseAddress())
-                            .capacity(quote.getPlannedCapacity())
+                            .baseAddress(quote.getBaseAddress())
+                            .detailAddress(quote.getDetailAddress())
+                            .plannedCapacity(quote.getPlannedCapacity())
                             .representativePhotoUrl(representativePhotoUrl)
                             .build();
                 })

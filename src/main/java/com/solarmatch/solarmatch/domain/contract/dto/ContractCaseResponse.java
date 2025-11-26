@@ -17,14 +17,17 @@ public class ContractCaseResponse {
     @Schema(description = "계약 ID", example = "1")
     private Integer contractId;
 
-    @Schema(description = "제목", example = "경상북도 성주군 주택용 3kw")
+    @Schema(description = "제목", example = "경상북도 성주군 주택용 150.000kw")
     private String title;
 
-    @Schema(description = "위치", example = "경상북도 성주군")
-    private String location;
+    @Schema(description = "기본 주소", example = "경상북도 성주군")
+    private String baseAddress;
 
-    @Schema(description = "용량 (kw)", example = "99.76")
-    private BigDecimal capacity;
+    @Schema(description = "상세 주소", example = "성주읍 경산리 123-45")
+    private String detailAddress;
+
+    @Schema(description = "설치 예정 용량 (kw)", example = "150.0")
+    private BigDecimal plannedCapacity;
 
     @Schema(description = "대표 사진 URL", example = "https://...")
     private String representativePhotoUrl;

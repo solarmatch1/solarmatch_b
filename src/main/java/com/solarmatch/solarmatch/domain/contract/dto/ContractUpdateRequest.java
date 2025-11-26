@@ -39,7 +39,7 @@ public class ContractUpdateRequest {
             example = "[1, 2, 3]")
     private List<Integer> addPhotoImageIds;
 
-    @Schema(description = "삭제할 시공 사진 ID 목록 (옵셔널)", example = "[5, 6]")
+    @Schema(description = "삭제할 시공 사진 이미지 ID 목록 (옵셔널, imageId)", example = "[5, 6]")
     private List<Integer> deletePhotoIds;
 }
 

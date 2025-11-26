@@ -128,7 +128,7 @@ public class ContractAdminController {
                           "- `structure`: 시공 자재 - 구조물 (옵셔널)\n" +
                           "- `installationReview`: 설치 후기 (옵셔널)\n" +
                           "- `addPhotoImageIds`: 추가할 시공 사진 이미지 ID 목록 (옵셔널, 첫 번째 사진이 자동으로 대표 사진)\n" +
-                          "- `deletePhotoIds`: 삭제할 시공 사진 ID 목록 (옵셔널)\n\n" +
+                          "- `deletePhotoIds`: 삭제할 시공 사진 이미지 ID 목록 (옵셔널, imageId)\n\n" +
                           "**시공 사진 규칙:**\n" +
                           "- 첫 번째로 추가된 사진이 자동으로 대표 사진이 됩니다.\n" +
                           "- 사진은 생성일순으로 정렬되어 표시됩니다."
