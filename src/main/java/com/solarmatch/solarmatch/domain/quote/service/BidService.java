@@ -7,6 +7,7 @@ import com.solarmatch.solarmatch.domain.partner.entity.Partner;
 import com.solarmatch.solarmatch.domain.partner.repository.PartnerRepository;
 import com.solarmatch.solarmatch.domain.quote.dto.BidRequest;
 import com.solarmatch.solarmatch.domain.quote.dto.BidResponse;
+import com.solarmatch.solarmatch.domain.quote.dto.BidStatisticsResponse;
 import com.solarmatch.solarmatch.domain.quote.entity.Bid;
 import com.solarmatch.solarmatch.domain.quote.entity.Quote;
 import com.solarmatch.solarmatch.domain.quote.repository.BidRepository;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -214,6 +217,96 @@ public class BidService {
         bidRepository.save(bid);
 
         log.info("입찰 취소 완료 - bidId: {}", bid.getId());
+    }
+
+    /**
+     * 입찰 건수 통계 조회
+     */
+    public BidStatisticsResponse getBidStatistics(String type, LocalDate startDate, LocalDate endDate) {
+        log.info("입찰 건수 통계 조회 - type: {}, startDate: {}, endDate: {}", type, startDate, endDate);
+
+        List<BidStatisticsResponse.StatisticsData> dataList = new ArrayList<>();
+        long totalCount = 0;
+
+        switch (type.toUpperCase()) {
+            case "DAILY":
+                List<Object[]> dailyResults = bidRepository.countDailyBids(startDate, endDate);
+                for (Object[] result : dailyResults) {
+                    // 네이티브 쿼리 결과는 java.sql.Date 또는 LocalDate로 반환될 수 있음
+                    LocalDate date;
+                    if (result[0] instanceof java.sql.Date) {
+                        date = ((java.sql.Date) result[0]).toLocalDate();
+                    } else if (result[0] instanceof LocalDate) {
+                        date = (LocalDate) result[0];
+                    } else {
+                        // String으로 반환되는 경우
+                        date = LocalDate.parse(result[0].toString());
+                    }
+                    Long count = ((Number) result[1]).longValue();
+                    totalCount += count;
+                    dataList.add(BidStatisticsResponse.StatisticsData.builder()
+                            .label(date.getDayOfMonth() + "일")
+                            .date(date.format(DateTimeFormatter.ISO_LOCAL_DATE))
+                            .count(count)
+                            .build());
+                }
+                break;
+
+            case "WEEKLY":
+                List<Object[]> weeklyResults = bidRepository.countWeeklyBids(startDate, endDate);
+                for (Object[] result : weeklyResults) {
+                    Integer week = ((Number) result[0]).intValue();
+                    Long count = ((Number) result[1]).longValue();
+                    totalCount += count;
+                    // 주차 계산 (YYYY-WW 형식)
+                    int year = week / 100;
+                    int weekNum = week % 100;
+                    String weekLabel = year + "년 " + weekNum + "주차";
+                    String weekDate = String.format("%d-%02d", year, weekNum);
+                    dataList.add(BidStatisticsResponse.StatisticsData.builder()
+                            .label(weekLabel)
+                            .date(weekDate)
+                            .count(count)
+                            .build());
+                }
+                break;
+
+            case "MONTHLY":
+                List<Object[]> monthlyResults = bidRepository.countMonthlyBids(startDate, endDate);
+                for (Object[] result : monthlyResults) {
+                    String month = (String) result[0];
+                    Long count = ((Number) result[1]).longValue();
+                    totalCount += count;
+                    // YYYY-MM 형식을 YYYY년 MM월로 변환
+                    String[] parts = month.split("-");
+                    String monthLabel = parts[0] + "년 " + Integer.parseInt(parts[1]) + "월";
+                    dataList.add(BidStatisticsResponse.StatisticsData.builder()
+                            .label(monthLabel)
+                            .date(month)
+                            .count(count)
+                            .build());
+                }
+                break;
+
+            default:
+                throw new IllegalArgumentException("지원하지 않는 통계 타입입니다. (DAILY, WEEKLY, MONTHLY)");
+        }
+
+        String typeLabel = switch (type.toUpperCase()) {
+            case "DAILY" -> "일간";
+            case "WEEKLY" -> "주간";
+            case "MONTHLY" -> "월간";
+            default -> type;
+        };
+
+        return BidStatisticsResponse.builder()
+                .type(type.toUpperCase())
+                .typeLabel(typeLabel)
+                .startDate(startDate.format(DateTimeFormatter.ISO_LOCAL_DATE))
+                .endDate(endDate.format(DateTimeFormatter.ISO_LOCAL_DATE))
+                .data(dataList)
+                .totalCount(totalCount)
+                .build();
     }
 
     /**

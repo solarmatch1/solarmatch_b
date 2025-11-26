@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -71,5 +72,44 @@ public interface BidRepository extends JpaRepository<Bid, Integer> {
             @Param("partnerId") Integer partnerId,
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate);
+
+    /**
+     * 일간 입찰 건수 통계 (날짜별 그룹화)
+     */
+    @Query(value = "SELECT CAST(DATE(b.created_at) AS DATE) as date, COUNT(b.id) as count " +
+           "FROM bids b " +
+           "WHERE b.is_active = 1 AND b.deleted_at IS NULL " +
+           "AND DATE(b.created_at) >= :startDate AND DATE(b.created_at) <= :endDate " +
+           "GROUP BY DATE(b.created_at) " +
+           "ORDER BY DATE(b.created_at) ASC", nativeQuery = true)
+    List<Object[]> countDailyBids(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    /**
+     * 주간 입찰 건수 통계 (주별 그룹화)
+     */
+    @Query(value = "SELECT YEARWEEK(b.created_at, 1) as week, COUNT(b.id) as count " +
+           "FROM bids b " +
+           "WHERE b.is_active = 1 AND b.deleted_at IS NULL " +
+           "AND DATE(b.created_at) >= :startDate AND DATE(b.created_at) <= :endDate " +
+           "GROUP BY YEARWEEK(b.created_at, 1) " +
+           "ORDER BY YEARWEEK(b.created_at, 1) ASC", nativeQuery = true)
+    List<Object[]> countWeeklyBids(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    /**
+     * 월간 입찰 건수 통계 (월별 그룹화)
+     */
+    @Query(value = "SELECT DATE_FORMAT(b.created_at, '%Y-%m') as month, COUNT(b.id) as count " +
+           "FROM bids b " +
+           "WHERE b.is_active = 1 AND b.deleted_at IS NULL " +
+           "AND DATE(b.created_at) >= :startDate AND DATE(b.created_at) <= :endDate " +
+           "GROUP BY DATE_FORMAT(b.created_at, '%Y-%m') " +
+           "ORDER BY DATE_FORMAT(b.created_at, '%Y-%m') ASC", nativeQuery = true)
+    List<Object[]> countMonthlyBids(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
 }
 

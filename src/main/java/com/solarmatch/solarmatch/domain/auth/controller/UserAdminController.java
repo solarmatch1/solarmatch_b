@@ -5,6 +5,8 @@ import com.solarmatch.solarmatch.domain.auth.dto.UserAdminDetailResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminListResponse;
 import com.solarmatch.solarmatch.domain.auth.dto.UserAdminUpdateRequest;
 import com.solarmatch.solarmatch.domain.auth.service.UserAdminService;
+import com.solarmatch.solarmatch.domain.quote.dto.BidStatisticsResponse;
+import com.solarmatch.solarmatch.domain.quote.service.BidService;
 import com.solarmatch.solarmatch.global.dto.ApiResponse;
 import com.solarmatch.solarmatch.global.dto.PageResponse;
 import com.solarmatch.solarmatch.global.util.ExcelUtil;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -38,6 +41,7 @@ public class UserAdminController {
 
     private final UserAdminService userAdminService;
     private final ExcelUtil excelUtil;
+    private final BidService bidService;
 
     /**
      * 회원 목록 조회 (관리자용)
@@ -372,6 +376,85 @@ public class UserAdminController {
             log.error("오늘 가입 고객 통계 조회 중 오류 발생: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("통계 조회 중 오류가 발생했습니다."));
+        }
+    }
+
+    /**
+     * 입찰 건수 통계 조회 (관리자용)
+     */
+    @GetMapping("/stats/bids")
+    @Operation(
+        summary = "입찰 건수 통계 조회",
+        description = "입찰 건수 통계를 조회합니다.\n\n" +
+                      "**관리자 전용**\n" +
+                      "- 일간/주간/월간 통계 제공\n" +
+                      "- 기간별 입찰 건수 집계\n" +
+                      "- 차트 데이터 형식으로 반환\n\n" +
+                      "**파라미터:**\n" +
+                      "- type: 통계 타입 (DAILY: 일간, WEEKLY: 주간, MONTHLY: 월간) - 필수\n" +
+                      "- startDate: 시작 날짜 (YYYY-MM-DD 형식) - 필수\n" +
+                      "- endDate: 종료 날짜 (YYYY-MM-DD 형식) - 필수\n\n" +
+                      "**응답 형식:**\n" +
+                      "- type: 통계 타입 (DAILY, WEEKLY, MONTHLY)\n" +
+                      "- typeLabel: 통계 타입 라벨 (일간, 주간, 월간)\n" +
+                      "- startDate: 시작 날짜\n" +
+                      "- endDate: 종료 날짜\n" +
+                      "- data: 통계 데이터 목록 (label, date, count)\n" +
+                      "- totalCount: 전체 입찰 건수"
+    )
+    public ResponseEntity<ApiResponse<BidStatisticsResponse>> getBidStatistics(
+            @Parameter(description = "통계 타입", schema = @Schema(type = "string", allowableValues = {"DAILY", "WEEKLY", "MONTHLY"}))
+            @RequestParam String type,
+            @Parameter(description = "시작 날짜 (YYYY-MM-DD)", example = "2025-10-06")
+            @RequestParam String startDate,
+            @Parameter(description = "종료 날짜 (YYYY-MM-DD)", example = "2025-10-13")
+            @RequestParam String endDate) {
+        
+        log.info("관리자: 입찰 건수 통계 조회 요청 - type: {}, startDate: {}, endDate: {}", type, startDate, endDate);
+
+        try {
+            // 타입 유효성 검사
+            if (type == null || type.trim().isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("통계 타입은 필수입니다. (DAILY, WEEKLY, MONTHLY)"));
+            }
+
+            if (!"DAILY".equalsIgnoreCase(type) && !"WEEKLY".equalsIgnoreCase(type) && !"MONTHLY".equalsIgnoreCase(type)) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("통계 타입은 DAILY, WEEKLY, MONTHLY만 가능합니다."));
+            }
+
+            // 날짜 파싱
+            LocalDate start;
+            LocalDate end;
+            try {
+                start = LocalDate.parse(startDate);
+                end = LocalDate.parse(endDate);
+            } catch (Exception e) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("날짜 형식이 올바르지 않습니다. (YYYY-MM-DD 형식)"));
+            }
+
+            // 날짜 유효성 검사
+            if (start.isAfter(end)) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("시작 날짜는 종료 날짜보다 이전이어야 합니다."));
+            }
+
+            BidStatisticsResponse response = bidService.getBidStatistics(type, start, end);
+            return ResponseEntity.ok(
+                ApiResponse.success("입찰 건수 통계를 조회했습니다.", response)
+            );
+
+        } catch (IllegalArgumentException e) {
+            log.error("입찰 건수 통계 조회 실패: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+
+        } catch (Exception e) {
+            log.error("입찰 건수 통계 조회 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("입찰 건수 통계 조회 중 오류가 발생했습니다."));
         }
     }
 }
