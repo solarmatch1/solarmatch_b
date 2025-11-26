@@ -94,16 +94,16 @@ public class ContractDetailResponse {
         @Schema(description = "입찰가 (만원)", example = "350")
         private Double bidPrice;
 
-        @Schema(description = "모듈", example = "현대에너지 무등급 650 W양면패널")
+        @Schema(description = "태양광 모듈", example = "현대에너지 무등급 650 W양면패널")
         private String solarModule;
 
-        @Schema(description = "모듈 제조국", example = "국내산", allowableValues = {"국내산", "해외산"})
+        @Schema(description = "태양광 모듈 제조국", example = "국내산", allowableValues = {"국내산", "중국산"})
         private String solarModuleOrigin;
 
         @Schema(description = "인버터", example = "금비전자 3.5W 모델명 [AFKOWKOF]")
         private String inverter;
 
-        @Schema(description = "인버터 제조국", example = "국내산", allowableValues = {"국내산", "해외산"})
+        @Schema(description = "인버터 제조국", example = "국내산", allowableValues = {"국내산", "중국산"})
         private String inverterOrigin;
 
         @Schema(description = "구조물", example = "포스맥각관")

@@ -1,6 +1,10 @@
 package com.solarmatch.solarmatch.domain.contract.service;
 
-import com.solarmatch.solarmatch.domain.contract.dto.*;
+import com.solarmatch.solarmatch.domain.contract.dto.ContractCaseResponse;
+import com.solarmatch.solarmatch.domain.contract.dto.ContractDetailResponse;
+import com.solarmatch.solarmatch.domain.contract.dto.ContractPublicDetailResponse;
+import com.solarmatch.solarmatch.domain.contract.dto.ContractResponse;
+import com.solarmatch.solarmatch.domain.contract.dto.ContractUpdateRequest;
 import com.solarmatch.solarmatch.domain.contract.entity.Contract;
 import com.solarmatch.solarmatch.domain.contract.entity.ContractPhoto;
 import com.solarmatch.solarmatch.domain.contract.repository.ContractPhotoRepository;
@@ -142,6 +146,84 @@ public class ContractService {
     }
 
     /**
+     * 계약 상세 조회 (공개용 - 가격 정보 제외)
+     */
+    public ContractPublicDetailResponse getPublicContractDetail(Integer contractId) {
+        Contract contract = contractRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(contractId)
+                .orElseThrow(() -> new IllegalArgumentException("계약을 찾을 수 없습니다."));
+
+        Quote quote = contract.getQuote();
+        Bid bid = contract.getBid();
+
+        // 견적 정보 구성
+        ContractPublicDetailResponse.QuoteInfo quoteInfo = ContractPublicDetailResponse.QuoteInfo.builder()
+                .quoteName(buildBidName(quote))
+                .structureType(quote.getStructureType().getLabel())
+                .baseAddress(quote.getBaseAddress())
+                .detailAddress(quote.getDetailAddress())
+                .plannedCapacity(quote.getPlannedCapacity())
+                .currentCapacity(quote.getCurrentCapacity())
+                .monthlyAverageUsage(quote.getMonthlyAverageUsage())
+                .other(quote.getOtherRequests())
+                .build();
+
+        // 계약 정보 구성 (가격 정보 제외)
+        ContractPublicDetailResponse.ContractInfo contractInfo = ContractPublicDetailResponse.ContractInfo.builder()
+                .contractId(contract.getId())
+                .contractDate(contract.getContractDate())
+                .build();
+
+        // 입찰 정보 구성 (가격 정보 제외)
+        ContractPublicDetailResponse.BidInfo bidInfo = ContractPublicDetailResponse.BidInfo.builder()
+                .companyName(contract.getPartner().getCompanyName())
+                .solarModule(contract.getSolarModule())
+                .solarModuleOrigin(contract.getSolarModuleOrigin())
+                .inverter(contract.getInverter())
+                .inverterOrigin(contract.getInverterOrigin())
+                .structure(contract.getStructure())
+                .asInfo(bid.getAsInfo())
+                .memo(bid.getMemo())
+                .build();
+
+        // 시공 사진 목록 조회
+        List<ContractPublicDetailResponse.PhotoInfo> photoInfos = getPublicContractPhotos(contractId);
+
+        return ContractPublicDetailResponse.builder()
+                .contractInfo(contractInfo)
+                .quoteInfo(quoteInfo)
+                .bidInfo(bidInfo)
+                .installationReview(contract.getInstallationReview())
+                .constructionPhotos(photoInfos)
+                .createdAt(contract.getCreatedAt())
+                .updatedAt(contract.getUpdatedAt())
+                .build();
+    }
+
+    /**
+     * 계약 시공 사진 목록 조회 (공개용)
+     */
+    private List<ContractPublicDetailResponse.PhotoInfo> getPublicContractPhotos(Integer contractId) {
+        // 활성화된 사진만 조회 (is_active = true AND deleted_at IS NULL)
+        List<ContractPhoto> contractPhotos = contractPhotoRepository
+                .findByContractIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(contractId);
+
+        List<ContractPublicDetailResponse.PhotoInfo> photoInfos = new ArrayList<>();
+        for (int i = 0; i < contractPhotos.size(); i++) {
+            ContractPhoto photo = contractPhotos.get(i);
+            // 활성화된 사진 중 첫 번째 사진(created_at이 가장 빠른 사진)이 대표 사진
+            boolean isRepresentative = i == 0;
+            
+            photoInfos.add(ContractPublicDetailResponse.PhotoInfo.builder()
+                    .contractPhotoId(photo.getId())
+                    .imageId(photo.getImage().getId())
+                    .imageUrl(photo.getImage().getUrl())
+                    .isRepresentative(isRepresentative)
+                    .build());
+        }
+        return photoInfos;
+    }
+
+    /**
      * 계약 수정 (관리자용 - 시공 자재, 설치 후기, 시공 사진 수정 가능)
      */
     @Transactional
@@ -221,6 +303,34 @@ public class ContractService {
         return getContractDetail(contractId);
     }
 
+
+    /**
+     * 공개 시공사례 목록 조회 (모든 파트너, 페이지네이션)
+     */
+    public Page<ContractCaseResponse> getPublicContractCases(Pageable pageable) {
+        Page<Contract> contracts = contractRepository.findAllActiveContractsOrderByContractDateDesc(pageable);
+
+        return contracts.map(contract -> {
+            // 대표 사진 조회 (활성화된 사진 중 created_at이 가장 빠른 첫 번째 사진)
+            String representativePhotoUrl = contractPhotoRepository
+                    .findByContractIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(contract.getId())
+                    .stream()
+                    .findFirst()
+                    .map(photo -> photo.getImage().getUrl())
+                    .orElse(null);
+
+            Quote quote = contract.getQuote();
+
+            return ContractCaseResponse.builder()
+                    .contractId(contract.getId())
+                    .title(buildBidName(quote))
+                    .baseAddress(quote.getBaseAddress())
+                    .detailAddress(quote.getDetailAddress())
+                    .plannedCapacity(quote.getPlannedCapacity())
+                    .representativePhotoUrl(representativePhotoUrl)
+                    .build();
+        });
+    }
 
     /**
      * 파트너별 계약 목록 조회 (시공 사례용)

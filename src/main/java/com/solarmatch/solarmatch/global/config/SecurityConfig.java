@@ -32,6 +32,7 @@ public class SecurityConfig {
             "/api/admin/auth/refresh",
             "/api/email/**",
             "/api/sms/**",
+            "/api/contract/cases/**",  // 공개 시공사례 API
             "/swagger-ui/**",
             "/swagger-ui.html",
             "/v3/api-docs/**",

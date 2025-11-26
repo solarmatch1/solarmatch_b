@@ -119,12 +119,12 @@ public class ContractAdminController {
                           "**주의사항:**\n" +
                           "- 모든 필드는 옵셔널입니다. 변경할 항목만 보내면 됩니다.\n" +
                           "- `addPhotoImageIds`와 `deletePhotoIds`는 보내지 않거나 null, 빈 배열이면 처리하지 않습니다.\n" +
-                          "- 예: 시공 자재만 수정하려면 `{\"solarModule\": \"새 모듈\"}`만 보내면 됩니다.\n\n" +
+                          "- 예: 시공 자재만 수정하려면 `{\"solarModule\": \"새 태양광 모듈\"}`만 보내면 됩니다.\n\n" +
                           "**수정 가능한 항목:**\n" +
-                          "- `solarModule`: 시공 자재 - 모듈 (옵셔널)\n" +
-                          "- `solarModuleOrigin`: 시공 자재 - 모듈 제조국 (옵셔널, \"국내산\" 또는 \"해외산\")\n" +
+                          "- `solarModule`: 시공 자재 - 태양광 모듈 (옵셔널)\n" +
+                          "- `solarModuleOrigin`: 시공 자재 - 태양광 모듈 제조국 (옵셔널, \"국내산\" 또는 \"중국산\")\n" +
                           "- `inverter`: 시공 자재 - 인버터 (옵셔널)\n" +
-                          "- `inverterOrigin`: 시공 자재 - 인버터 제조국 (옵셔널, \"국내산\" 또는 \"해외산\")\n" +
+                          "- `inverterOrigin`: 시공 자재 - 인버터 제조국 (옵셔널, \"국내산\" 또는 \"중국산\")\n" +
                           "- `structure`: 시공 자재 - 구조물 (옵셔널)\n" +
                           "- `installationReview`: 설치 후기 (옵셔널)\n" +
                           "- `addPhotoImageIds`: 추가할 시공 사진 이미지 ID 목록 (옵셔널, 첫 번째 사진이 자동으로 대표 사진)\n" +

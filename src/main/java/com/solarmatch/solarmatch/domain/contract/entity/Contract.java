@@ -68,13 +68,13 @@ public class Contract {
     private Double contractAmount;
 
     /**
-     * 시공 자재 - 모듈 (관리자가 수정 가능)
+     * 시공 자재 - 태양광 모듈 (관리자가 수정 가능)
      */
     @Column(name = "solar_module", length = 200)
     private String solarModule;
 
     /**
-     * 시공 자재 - 모듈 제조국 (관리자가 수정 가능)
+     * 시공 자재 - 태양광 모듈 제조국 (관리자가 수정 가능)
      */
     @Column(name = "solar_module_origin", length = 20)
     private String solarModuleOrigin;
