@@ -55,7 +55,7 @@ public class ContractPublicDetailResponse {
         private String quoteName;
 
         @Schema(description = "설치 방식", example = "지붕형(기본형)")
-        private String installation;
+        private String installationType;
 
         @Schema(description = "구조 타입", example = "주택용 태양광")
         private String structureType;
