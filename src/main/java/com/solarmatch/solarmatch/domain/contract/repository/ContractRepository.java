@@ -31,9 +31,15 @@ public interface ContractRepository extends JpaRepository<Contract, Integer> {
     Optional<Contract> findByBidIdAndIsActiveTrueAndDeletedAtIsNull(Integer bidId);
 
     /**
-     * 파트너별 계약 목록 조회
+     * 파트너별 계약 목록 조회 (페이지네이션, 정렬 포함)
      */
     Page<Contract> findByPartnerIdAndIsActiveTrueAndDeletedAtIsNullOrderByContractDateDesc(
+            Integer partnerId, Pageable pageable);
+
+    /**
+     * 파트너별 계약 목록 조회 (페이지네이션, 정렬은 Pageable로 지정)
+     */
+    Page<Contract> findByPartnerIdAndIsActiveTrueAndDeletedAtIsNull(
             Integer partnerId, Pageable pageable);
 
     /**
@@ -43,7 +49,7 @@ public interface ContractRepository extends JpaRepository<Contract, Integer> {
             Integer userId, Pageable pageable);
 
     /**
-     * 파트너별 계약 목록 조회 (전체)
+     * 파트너별 계약 목록 조회 (전체) - 계약일순 정렬
      */
     List<Contract> findByPartnerIdAndIsActiveTrueAndDeletedAtIsNullOrderByContractDateDesc(Integer partnerId);
 

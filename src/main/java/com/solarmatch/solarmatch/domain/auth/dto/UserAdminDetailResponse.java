@@ -3,6 +3,7 @@ package com.solarmatch.solarmatch.domain.auth.dto;
 import com.solarmatch.solarmatch.domain.auth.entity.User;
 import com.solarmatch.solarmatch.domain.contract.dto.ContractCaseResponse;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
+import com.solarmatch.solarmatch.global.dto.PageResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -10,7 +11,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 관리자용 회원 상세 응답 DTO
@@ -106,14 +106,14 @@ public class UserAdminDetailResponse {
         @Schema(description = "수정일", example = "2024-01-16T10:00:00")
         private LocalDateTime updatedAt;
 
-        @Schema(description = "시공 사례 목록 (계약건수별)")
-        private List<ContractCaseResponse> contractCases;
+        @Schema(description = "시공 사례 목록 (페이지네이션)")
+        private PageResponse<ContractCaseResponse> contractCases;
     }
 
     /**
-     * Entity to DTO
+     * Entity to DTO (페이지네이션)
      */
-    public static UserAdminDetailResponse from(User user, Partner partner, String logoUrl, List<ContractCaseResponse> contractCases) {
+    public static UserAdminDetailResponse from(User user, Partner partner, String logoUrl, PageResponse<ContractCaseResponse> contractCases) {
         UserAdminDetailResponseBuilder builder = UserAdminDetailResponse.builder()
                 .id(user.getId())
                 .name(user.getName())
@@ -143,12 +143,32 @@ public class UserAdminDetailResponse {
                     .status(partner.getStatus().name())
                     .createdAt(partner.getCreatedAt())
                     .updatedAt(partner.getUpdatedAt())
-                    .contractCases(contractCases != null ? contractCases : List.of())
+                    .contractCases(contractCases)
                     .build();
             builder.partnerInfo(partnerInfo);
         }
 
         return builder.build();
+    }
+
+    /**
+     * Entity to DTO (List - 하위 호환성 유지용)
+     */
+    public static UserAdminDetailResponse from(User user, Partner partner, String logoUrl, java.util.List<ContractCaseResponse> contractCasesList) {
+        // List를 PageResponse로 변환 (페이지네이션 없이 전체 데이터)
+        PageResponse<ContractCaseResponse> contractCases = null;
+        if (contractCasesList != null) {
+            contractCases = PageResponse.<ContractCaseResponse>builder()
+                    .data(contractCasesList)
+                    .total((long) contractCasesList.size())
+                    .page(1)
+                    .pageSize(contractCasesList.size())
+                    .totalPages(1)
+                    .hasPrevious(false)
+                    .hasNext(false)
+                    .build();
+        }
+        return from(user, partner, logoUrl, contractCases);
     }
 }
 

@@ -335,7 +335,35 @@ public class ContractService {
     }
 
     /**
-     * 파트너별 계약 목록 조회 (시공 사례용)
+     * 파트너별 계약 목록 조회 (시공 사례용 - 페이지네이션)
+     */
+    public Page<ContractCaseResponse> getContractCasesByPartnerWithPagination(Integer partnerId, Pageable pageable) {
+        Page<Contract> contracts = contractRepository.findByPartnerIdAndIsActiveTrueAndDeletedAtIsNull(partnerId, pageable);
+
+        return contracts.map(contract -> {
+            // 대표 사진 조회 (활성화된 사진 중 created_at이 가장 빠른 첫 번째 사진)
+            String representativePhotoUrl = contractPhotoRepository
+                    .findByContractIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(contract.getId())
+                    .stream()
+                    .findFirst()
+                    .map(photo -> photo.getImage().getUrl())
+                    .orElse(null);
+
+            Quote quote = contract.getQuote();
+
+            return ContractCaseResponse.builder()
+                    .contractId(contract.getId())
+                    .title(buildBidName(quote))
+                    .baseAddress(quote.getBaseAddress())
+                    .detailAddress(quote.getDetailAddress())
+                    .plannedCapacity(quote.getPlannedCapacity())
+                    .representativePhotoUrl(representativePhotoUrl)
+                    .build();
+        });
+    }
+
+    /**
+     * 파트너별 계약 목록 조회 (시공 사례용 - 전체 조회, 하위 호환성 유지)
      */
     public List<ContractCaseResponse> getContractCasesByPartner(Integer partnerId) {
         List<Contract> contracts = contractRepository.findByPartnerIdAndIsActiveTrueAndDeletedAtIsNullOrderByContractDateDesc(partnerId);

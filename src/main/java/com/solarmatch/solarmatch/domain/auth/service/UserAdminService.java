@@ -134,7 +134,7 @@ public class UserAdminService {
      * 관리자용: 회원 상세 조회
      * 탈퇴한 회원도 조회 가능 (관리자용이므로)
      */
-    public UserAdminDetailResponse getUserDetail(Integer id) {
+    public UserAdminDetailResponse getUserDetail(Integer id, Integer casePage, Integer caseSize) {
         try {
             // 관리자용이므로 탈퇴한 회원도 조회 가능
             User user = userRepository.findById(id)
@@ -155,12 +155,25 @@ public class UserAdminService {
             log.info("관리자: 회원 상세 조회 - id={}, hasPartner={}", id, partner != null);
             String logoUrl = getLogoUrl(partner);
             
-            // 파트너인 경우 시공사례 조회
-            List<ContractCaseResponse> contractCases = null;
+            // 파트너인 경우 시공사례 조회 (페이지네이션)
+            PageResponse<ContractCaseResponse> contractCases = null;
             if (partner != null) {
-                contractCases = contractService.getContractCasesByPartner(partner.getId());
-                log.info("관리자: 시공사례 조회 완료 - partnerId={}, count={}", partner.getId(), 
-                        contractCases != null ? contractCases.size() : 0);
+                // 페이지 번호는 1부터 시작하므로 0부터 시작하는 인덱스로 변환
+                Pageable pageable = PageRequest.of(casePage - 1, caseSize, Sort.by(Sort.Direction.DESC, "contractDate"));
+                Page<ContractCaseResponse> casePageResult = contractService.getContractCasesByPartnerWithPagination(partner.getId(), pageable);
+                
+                contractCases = PageResponse.<ContractCaseResponse>builder()
+                        .data(casePageResult.getContent())
+                        .total(casePageResult.getTotalElements())
+                        .page(casePage)
+                        .pageSize(caseSize)
+                        .totalPages(casePageResult.getTotalPages())
+                        .hasPrevious(casePageResult.hasPrevious())
+                        .hasNext(casePageResult.hasNext())
+                        .build();
+                        
+                log.info("관리자: 시공사례 조회 완료 - partnerId={}, page={}, size={}, total={}", 
+                        partner.getId(), casePage, caseSize, contractCases.getTotal());
             }
             
             UserAdminDetailResponse response = UserAdminDetailResponse.from(user, partner, logoUrl, contractCases);

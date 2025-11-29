@@ -128,16 +128,29 @@ public class UserAdminController {
         description = "특정 회원의 상세 정보를 조회합니다.\n\n" +
                       "**관리자 전용**\n" +
                       "- 일반 회원: 회원 정보만 반환\n" +
-                      "- 파트너: 회원 정보 + 업체 정보 반환"
+                      "- 파트너: 회원 정보 + 업체 정보 + 시공사례(페이지네이션) 반환\n\n" +
+                      "**시공사례 페이지네이션:**\n" +
+                      "- `casePage`: 시공사례 페이지 번호 (1부터 시작, 기본값: 1)\n" +
+                      "- `caseSize`: 시공사례 페이지 크기 (기본값: 5)"
     )
     public ResponseEntity<ApiResponse<UserAdminDetailResponse>> getUserDetail(
             @Parameter(description = "회원 ID", example = "1")
-            @PathVariable Integer id) {
+            @PathVariable Integer id,
+            @Parameter(description = "시공사례 페이지 번호 (1부터 시작)", example = "1")
+            @RequestParam(required = false, defaultValue = "1") Integer casePage,
+            @Parameter(description = "시공사례 페이지 크기", example = "5")
+            @RequestParam(required = false, defaultValue = "5") Integer caseSize) {
         
-        log.info("관리자: 회원 상세 조회 요청: id={}", id);
+        log.info("관리자: 회원 상세 조회 요청: id={}, casePage={}, caseSize={}", id, casePage, caseSize);
 
         try {
-            UserAdminDetailResponse response = userAdminService.getUserDetail(id);
+            // 페이지 번호 유효성 검사
+            if (casePage < 1) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("페이지 번호는 1 이상이어야 합니다."));
+            }
+
+            UserAdminDetailResponse response = userAdminService.getUserDetail(id, casePage, caseSize);
             return ResponseEntity.ok(
                 ApiResponse.success("회원 상세 정보를 조회했습니다.", response)
             );
