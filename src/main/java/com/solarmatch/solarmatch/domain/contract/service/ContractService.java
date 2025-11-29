@@ -94,6 +94,7 @@ public class ContractService {
         // 견적 정보 구성
         ContractDetailResponse.QuoteInfo quoteInfo = ContractDetailResponse.QuoteInfo.builder()
                 .quoteName(buildBidName(quote))
+                .installation(quote.getInstallationType().getLabel())
                 .structureType(quote.getStructureType().getLabel())
                 .baseAddress(quote.getBaseAddress())
                 .detailAddress(quote.getDetailAddress())
@@ -158,6 +159,7 @@ public class ContractService {
         // 견적 정보 구성
         ContractPublicDetailResponse.QuoteInfo quoteInfo = ContractPublicDetailResponse.QuoteInfo.builder()
                 .quoteName(buildBidName(quote))
+                .installation(quote.getInstallationType().getLabel())
                 .structureType(quote.getStructureType().getLabel())
                 .baseAddress(quote.getBaseAddress())
                 .detailAddress(quote.getDetailAddress())

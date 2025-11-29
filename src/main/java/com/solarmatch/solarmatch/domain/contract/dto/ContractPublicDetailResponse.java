@@ -54,7 +54,10 @@ public class ContractPublicDetailResponse {
         @Schema(description = "견적명", example = "경상북도 성주군 주택용 150.000kw")
         private String quoteName;
 
-        @Schema(description = "구조 타입", example = "기본형")
+        @Schema(description = "설치 방식", example = "지붕형(기본형)")
+        private String installation;
+
+        @Schema(description = "구조 타입", example = "주택용 태양광")
         private String structureType;
 
         @Schema(description = "기본 주소", example = "경상북도 성주군")
