@@ -32,6 +32,9 @@ public class BidResponse {
     @Schema(description = "파트너 로고 URL", example = "https://...")
     private String logoUrl;
 
+    @Schema(description = "파트너 회사 소개", example = "태양광 설치 전문 업체입니다. 10년 이상의 경험을 보유하고 있습니다.")
+    private String companyIntroduction;
+
     @Schema(description = "입찰 가격 (만원 단위)", example = "500.0")
     private Double bidPrice;
 
@@ -78,6 +81,7 @@ public class BidResponse {
                 .partnerId(bid.getPartner().getId())
                 .companyName(bid.getPartner().getCompanyName())
                 .logoUrl(logoUrl)
+                .companyIntroduction(bid.getPartner().getCompanyIntroduction())
                 .bidPrice(bid.getBidPrice())
                 .solarModule(bid.getSolarModule())
                 .solarModuleOrigin(bid.getSolarModuleOrigin())
