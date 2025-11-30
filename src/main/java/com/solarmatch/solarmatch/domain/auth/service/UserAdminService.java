@@ -402,19 +402,14 @@ public class UserAdminService {
         java.time.ZoneId koreaZone = java.time.ZoneId.of("Asia/Seoul");
         LocalDate today = LocalDate.now(koreaZone);
         
-        // 오늘 00:00:00 ~ 23:59:59.999 범위 계산 (한국 시간 기준)
-        // serverTimezone=Asia/Seoul 설정으로 JDBC가 자동 변환하므로 한국 시간으로 직접 계산
-        java.time.LocalDateTime startDateTime = today.atStartOfDay();
-        java.time.LocalDateTime endDateTime = today.plusDays(1).atStartOfDay();
+        log.info("오늘 가입 고객 통계 조회 - 기준 날짜 (한국 시간): {}", today);
         
-        log.info("오늘 가입 고객 통계 조회 - 기준 날짜 (한국 시간): {}, 범위: {} ~ {}", 
-                today, startDateTime, endDateTime);
-        
+        // DB에 한국 시간대로 저장되어 있으므로 DATE 함수로 직접 비교
         // 오늘 가입한 전체 회원 수
-        Long total = userRepository.countTodayRegistrations(startDateTime, endDateTime);
+        Long total = userRepository.countTodayRegistrations(today);
         
         // 오늘 승인된 파트너 수
-        Long partner = partnerRepository.countTodayApprovedPartners(startDateTime, endDateTime);
+        Long partner = partnerRepository.countTodayApprovedPartners(today);
         
         log.info("오늘 가입 고객 통계 조회 - 전체: {}, 파트너: {}", total, partner);
         
