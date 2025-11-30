@@ -99,7 +99,7 @@ public interface QuoteRepository extends JpaRepository<Quote, Integer> {
      * 사용자 ID, 상태, 설치 방식, 구조 타입으로 견적 목록 조회 (동적 필터링 - 내 신청용)
      */
     @Query("SELECT q FROM Quote q WHERE q.isActive = true AND q.deletedAt IS NULL " +
-           "AND q.userId = :userId " +
+           "AND q.user.id = :userId " +
            "AND (:status IS NULL OR q.status = :status) " +
            "AND (:installationType IS NULL OR q.installationType = :installationType) " +
            "AND (:structureType IS NULL OR q.structureType = :structureType) " +
