@@ -2,6 +2,7 @@ package com.solarmatch.solarmatch.domain.quote.dto;
 
 import com.solarmatch.solarmatch.domain.contract.dto.ContractCaseResponse;
 import com.solarmatch.solarmatch.domain.quote.entity.Bid;
+import com.solarmatch.solarmatch.domain.quote.entity.Quote;
 import com.solarmatch.solarmatch.global.dto.PageResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
@@ -59,11 +60,17 @@ public class BidResponse {
     @Schema(description = "입찰 메시지", example = "최선을 다해 시공하겠습니다.")
     private String memo;
 
-    @Schema(description = "상태", example = "WAITING")
-    private String status;
+    @Schema(description = "입찰 상태", example = "WAITING")
+    private String bidStatus;
 
-    @Schema(description = "상태 라벨", example = "입찰대기")
-    private String statusLabel;
+    @Schema(description = "입찰 상태 라벨", example = "입찰대기")
+    private String bidStatusLabel;
+
+    @Schema(description = "견적 상태", example = "WAITING")
+    private String quoteStatus;
+
+    @Schema(description = "견적 상태 라벨", example = "입찰대기")
+    private String quoteStatusLabel;
 
     @Schema(description = "생성일", example = "2025-11-23T10:00:00")
     private LocalDateTime createdAt;
@@ -90,8 +97,10 @@ public class BidResponse {
                 .structure(bid.getStructure())
                 .asInfo(bid.getAsInfo())
                 .memo(bid.getMemo())
-                .status(bid.getStatus().name())
-                .statusLabel(getStatusLabel(bid.getStatus()))
+                .bidStatus(bid.getStatus().name())
+                .bidStatusLabel(getStatusLabel(bid.getStatus()))
+                .quoteStatus(bid.getQuote().getStatus().name())
+                .quoteStatusLabel(getQuoteStatusLabel(bid.getQuote().getStatus()))
                 .createdAt(bid.getCreatedAt())
                 .contractCases(contractCases)
                 .build();
@@ -101,6 +110,15 @@ public class BidResponse {
         return switch (status) {
             case WAITING -> "입찰대기";
             case COMPLETED -> "계약완료";
+            case CANCELED -> "입찰취소";
+        };
+    }
+
+    private static String getQuoteStatusLabel(Quote.Status status) {
+        return switch (status) {
+            case WAITING -> "입찰대기";
+            case COMPLETED -> "입찰완료";
+            case CLOSED -> "입찰마감";
             case CANCELED -> "입찰취소";
         };
     }
