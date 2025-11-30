@@ -125,5 +125,11 @@ public interface QuoteRepository extends JpaRepository<Quote, Integer> {
             @Param("installationType") Quote.InstallationType installationType,
             @Param("structureType") Quote.StructureType structureType,
             Pageable pageable);
+
+    /**
+     * 사용자가 등록한 견적 개수 조회 (활성화되고 삭제되지 않은 것만)
+     */
+    @Query("SELECT COUNT(q) FROM Quote q WHERE q.user.id = :userId AND q.isActive = true AND q.deletedAt IS NULL")
+    long countByUser_IdAndIsActiveTrueAndDeletedAtIsNull(@Param("userId") Integer userId);
 }
 

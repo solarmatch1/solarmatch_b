@@ -8,6 +8,7 @@ import com.solarmatch.solarmatch.domain.partner.dto.PartnerRequest;
 import com.solarmatch.solarmatch.domain.partner.dto.PartnerResponse;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
 import com.solarmatch.solarmatch.domain.partner.repository.PartnerRepository;
+import com.solarmatch.solarmatch.domain.quote.repository.QuoteRepository;
 import com.solarmatch.solarmatch.global.config.AwsS3Config;
 import com.solarmatch.solarmatch.global.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ public class PartnerService {
     private final PartnerRepository partnerRepository;
     private final UserRepository userRepository;
     private final ImageRepository imageRepository;
+    private final QuoteRepository quoteRepository;
     private final AwsS3Config awsS3Config;
 
     /**
@@ -56,6 +58,12 @@ public class PartnerService {
                         throw new IllegalArgumentException("반려된 파트너 신청이 있습니다. 재신청할 수 없습니다.");
                     }
                 });
+
+        // 사용자가 등록한 견적이 있는지 확인
+        long quoteCount = quoteRepository.countByUser_IdAndIsActiveTrueAndDeletedAtIsNull(userId);
+        if (quoteCount > 0) {
+            throw new IllegalArgumentException("견적을 등록한 사용자는 파트너로 지원할 수 없습니다.");
+        }
 
         // 로고 이미지 검증 (logoImageId가 제공된 경우)
         Image logoImage = null;
