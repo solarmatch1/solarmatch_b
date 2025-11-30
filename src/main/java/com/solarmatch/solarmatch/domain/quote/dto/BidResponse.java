@@ -1,6 +1,8 @@
 package com.solarmatch.solarmatch.domain.quote.dto;
 
+import com.solarmatch.solarmatch.domain.contract.dto.ContractCaseResponse;
 import com.solarmatch.solarmatch.domain.quote.entity.Bid;
+import com.solarmatch.solarmatch.global.dto.PageResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Data;
@@ -63,10 +65,13 @@ public class BidResponse {
     @Schema(description = "생성일", example = "2025-11-23T10:00:00")
     private LocalDateTime createdAt;
 
+    @Schema(description = "파트너 시공사례 (페이지네이션)")
+    private PageResponse<ContractCaseResponse> contractCases;
+
     /**
      * Bid 엔티티를 BidResponse로 변환
      */
-    public static BidResponse from(Bid bid, String logoUrl) {
+    public static BidResponse from(Bid bid, String logoUrl, PageResponse<ContractCaseResponse> contractCases) {
         return BidResponse.builder()
                 .id(bid.getId())
                 .quoteId(bid.getQuote().getId())
@@ -84,6 +89,7 @@ public class BidResponse {
                 .status(bid.getStatus().name())
                 .statusLabel(getStatusLabel(bid.getStatus()))
                 .createdAt(bid.getCreatedAt())
+                .contractCases(contractCases)
                 .build();
     }
 

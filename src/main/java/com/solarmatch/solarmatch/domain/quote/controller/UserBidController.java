@@ -33,7 +33,11 @@ public class UserBidController {
                           "**응답 내용:**\n" +
                           "- 입찰 정보 (태양광 모듈, 인버터, 구조물, A/S 정보 등)\n" +
                           "- 파트너 정보 (회사명, 로고)\n" +
-                          "- 입찰 가격 및 메시지\n\n" +
+                          "- 입찰 가격 및 메시지\n" +
+                          "- 파트너 시공사례 (페이지네이션)\n\n" +
+                          "**시공사례 페이지네이션:**\n" +
+                          "- `casePage`: 시공사례 페이지 번호 (1부터 시작, 기본값: 1)\n" +
+                          "- `caseSize`: 시공사례 페이지 크기 (기본값: 4)\n\n" +
                           "**응답의 status 필드:**\n" +
                           "- `WAITING` (입찰대기): 입찰이 생성된 상태\n" +
                           "- `COMPLETED` (계약완료): 유저가 입찰을 수락한 상태\n" +
@@ -45,7 +49,11 @@ public class UserBidController {
     public ResponseEntity<ApiResponse<BidResponse>> getBidDetail(
             @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
             @Parameter(description = "입찰 ID", example = "1")
-            @PathVariable Integer bidId) {
+            @PathVariable Integer bidId,
+            @Parameter(description = "시공사례 페이지 번호 (1부터 시작)", example = "1")
+            @RequestParam(required = false, defaultValue = "1") Integer casePage,
+            @Parameter(description = "시공사례 페이지 크기", example = "4")
+            @RequestParam(required = false, defaultValue = "4") Integer caseSize) {
         try {
             // 로그인 필수
             if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -53,7 +61,13 @@ public class UserBidController {
                         .body(ApiResponse.error("로그인이 필요합니다."));
             }
 
-            BidResponse response = bidService.getBidDetail(bidId);
+            // 페이지 번호 유효성 검사
+            if (casePage < 1) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("페이지 번호는 1 이상이어야 합니다."));
+            }
+
+            BidResponse response = bidService.getBidDetail(bidId, casePage, caseSize);
             return ResponseEntity.ok(ApiResponse.success("입찰 조회에 성공했습니다.", response));
         } catch (IllegalArgumentException e) {
             log.error("입찰 조회 실패: {}", e.getMessage());

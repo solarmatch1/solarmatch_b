@@ -1,5 +1,6 @@
 package com.solarmatch.solarmatch.domain.quote.service;
 
+import com.solarmatch.solarmatch.domain.contract.dto.ContractCaseResponse;
 import com.solarmatch.solarmatch.domain.contract.service.ContractService;
 import com.solarmatch.solarmatch.domain.image.entity.Image;
 import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
@@ -13,8 +14,13 @@ import com.solarmatch.solarmatch.domain.quote.entity.Quote;
 import com.solarmatch.solarmatch.domain.quote.repository.BidRepository;
 import com.solarmatch.solarmatch.domain.quote.repository.QuoteRepository;
 import com.solarmatch.solarmatch.global.config.AwsS3Config;
+import com.solarmatch.solarmatch.global.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -101,7 +107,7 @@ public class BidService {
         // 파트너 로고 URL 조회
         String logoUrl = getPartnerLogoUrl(partner);
 
-        return BidResponse.from(bid, logoUrl);
+        return BidResponse.from(bid, logoUrl, null);
     }
 
     /**
@@ -113,7 +119,7 @@ public class BidService {
         return bids.stream()
                 .map(bid -> {
                     String logoUrl = getPartnerLogoUrl(bid.getPartner());
-                    return BidResponse.from(bid, logoUrl);
+                    return BidResponse.from(bid, logoUrl, null);
                 })
                 .collect(Collectors.toList());
     }
@@ -127,7 +133,7 @@ public class BidService {
         return bids.stream()
                 .map(bid -> {
                     String logoUrl = getPartnerLogoUrl(bid.getPartner());
-                    return BidResponse.from(bid, logoUrl);
+                    return BidResponse.from(bid, logoUrl, null);
                 })
                 .collect(Collectors.toList());
     }
@@ -135,12 +141,31 @@ public class BidService {
     /**
      * 입찰 상세 조회
      */
-    public BidResponse getBidDetail(Integer bidId) {
+    public BidResponse getBidDetail(Integer bidId, Integer casePage, Integer caseSize) {
         Bid bid = bidRepository.findByIdAndIsActiveTrueAndDeletedAtIsNull(bidId)
                 .orElseThrow(() -> new IllegalArgumentException("입찰을 찾을 수 없습니다."));
 
         String logoUrl = getPartnerLogoUrl(bid.getPartner());
-        return BidResponse.from(bid, logoUrl);
+        
+        // 파트너의 시공사례 조회 (페이지네이션)
+        PageResponse<ContractCaseResponse> contractCases = null;
+        Integer partnerId = bid.getPartner().getId();
+        
+        // 페이지 번호는 1부터 시작하므로 0부터 시작하는 인덱스로 변환
+        Pageable pageable = PageRequest.of(casePage - 1, caseSize, Sort.by(Sort.Direction.DESC, "contractDate"));
+        Page<ContractCaseResponse> casePageResult = contractService.getContractCasesByPartnerWithPagination(partnerId, pageable);
+        
+        contractCases = PageResponse.<ContractCaseResponse>builder()
+                .data(casePageResult.getContent())
+                .total(casePageResult.getTotalElements())
+                .page(casePage)
+                .pageSize(caseSize)
+                .totalPages(casePageResult.getTotalPages())
+                .hasPrevious(casePageResult.hasPrevious())
+                .hasNext(casePageResult.hasNext())
+                .build();
+        
+        return BidResponse.from(bid, logoUrl, contractCases);
     }
 
     /**
@@ -189,7 +214,7 @@ public class BidService {
         log.info("입찰 수락 완료 - bidId: {}, quoteId: {}", bid.getId(), quote.getId());
 
         String logoUrl = getPartnerLogoUrl(bid.getPartner());
-        return BidResponse.from(bid, logoUrl);
+        return BidResponse.from(bid, logoUrl, null);
     }
 
     /**
