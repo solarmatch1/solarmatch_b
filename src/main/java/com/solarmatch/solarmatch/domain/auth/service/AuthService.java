@@ -904,5 +904,45 @@ public class AuthService {
             throw new IllegalArgumentException("비밀번호에 특수문자를 포함해주세요.");
         }
     }
+
+    /**
+     * 비밀번호 변경 (현재 비밀번호 확인 후 변경)
+     */
+    @Transactional
+    public void changePassword(Integer userId, String currentPassword, String newPassword) {
+        // 사용자 조회
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        
+        // 탈퇴한 계정 확인
+        if (user.getDeletedAt() != null) {
+            throw new IllegalArgumentException("탈퇴한 계정입니다.");
+        }
+        
+        // 카카오 로그인 사용자는 비밀번호가 없음
+        if (user.getProvider() == User.Provider.KAKAO) {
+            throw new IllegalArgumentException("카카오 로그인 사용자는 비밀번호를 변경할 수 없습니다.");
+        }
+        
+        // 현재 비밀번호 확인
+        if (user.getPassword() == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new IllegalArgumentException("현재 비밀번호가 올바르지 않습니다.");
+        }
+        
+        // 새 비밀번호가 현재 비밀번호와 동일한지 확인
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new IllegalArgumentException("새 비밀번호는 현재 비밀번호와 달라야 합니다.");
+        }
+        
+        // 새 비밀번호 검증
+        validatePassword(newPassword);
+        
+        // 비밀번호 변경
+        String encodedNewPassword = passwordEncoder.encode(newPassword);
+        user.setPassword(encodedNewPassword);
+        userRepository.save(user);
+        
+        log.info("비밀번호 변경 완료 - userId: {}", userId);
+    }
 }
 

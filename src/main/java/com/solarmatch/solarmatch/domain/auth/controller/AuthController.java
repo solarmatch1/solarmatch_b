@@ -364,6 +364,53 @@ public class AuthController {
     }
     
     /**
+     * 비밀번호 변경 (현재 비밀번호 확인 후 변경)
+     */
+    @PostMapping("/password/change")
+    @Operation(
+        summary = "비밀번호 변경",
+        description = "현재 비밀번호를 확인한 후 새 비밀번호로 변경합니다.\n\n" +
+                      "**검증 사항:**\n" +
+                      "- 현재 비밀번호 확인\n" +
+                      "- 새 비밀번호 정책 검증 (8~16자, 영문/숫자/특수문자 포함)\n" +
+                      "- 새 비밀번호가 현재 비밀번호와 다른지 확인\n\n" +
+                      "**주의사항:**\n" +
+                      "- 로그인이 필요합니다\n" +
+                      "- 카카오 로그인 사용자는 비밀번호를 변경할 수 없습니다\n\n" +
+                      "**응답:**\n" +
+                      "- 성공 시: \"비밀번호가 변경되었습니다.\""
+    )
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @Parameter(hidden = true) @RequestHeader("Authorization") String authHeader,
+            @Valid @RequestBody PasswordChangeRequest request) {
+        
+        log.info("비밀번호 변경 요청");
+        
+        try {
+            // Bearer 토큰에서 실제 토큰 추출
+            String token = authHeader.replace("Bearer ", "");
+            
+            // 토큰에서 사용자 ID 추출
+            Integer userId = jwtUtil.getUserIdFromToken(token);
+            
+            // 비밀번호 변경
+            authService.changePassword(userId, request.getCurrentPassword(), request.getNewPassword());
+            
+            return ResponseEntity.ok(ApiResponse.success("비밀번호가 변경되었습니다."));
+            
+        } catch (IllegalArgumentException e) {
+            log.error("비밀번호 변경 실패: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+            
+        } catch (Exception e) {
+            log.error("비밀번호 변경 중 오류 발생: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("비밀번호 변경 중 오류가 발생했습니다."));
+        }
+    }
+    
+    /**
      * 회원 탈퇴
      */
     @DeleteMapping("/withdraw")
