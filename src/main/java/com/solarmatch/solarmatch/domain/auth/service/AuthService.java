@@ -13,6 +13,7 @@ import com.solarmatch.solarmatch.domain.email.entity.EmailVerification;
 import com.solarmatch.solarmatch.domain.email.repository.EmailVerificationRepository;
 import com.solarmatch.solarmatch.domain.email.service.EmailService;
 import com.solarmatch.solarmatch.domain.sms.entity.SmsVerification;
+import com.solarmatch.solarmatch.domain.sms.service.SmsService;
 import com.solarmatch.solarmatch.domain.image.repository.ImageRepository;
 import com.solarmatch.solarmatch.domain.partner.dto.PartnerResponse;
 import com.solarmatch.solarmatch.domain.partner.entity.Partner;
@@ -45,6 +46,7 @@ public class AuthService {
     private final JwtUtil jwtUtil;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final EmailService emailService;
+    private final SmsService smsService;
     private final PartnerRepository partnerRepository;
     private final ImageRepository imageRepository;
     private final KakaoOAuthService kakaoOAuthService;
@@ -95,10 +97,40 @@ public class AuthService {
             throw new IllegalArgumentException("이메일을 입력해주세요.");
         }
         
-        // 4. 이메일 중복 확인
+        // 4. 이메일 중복 확인 (탈퇴한 회원 포함)
         if (userRepository.existsByEmail(normalizedEmail)) {
+            // 탈퇴한 회원인지 확인
+            Optional<User> existingUser = userRepository.findByEmail(normalizedEmail);
+            if (existingUser.isPresent() && existingUser.get().getDeletedAt() != null) {
+                throw new IllegalArgumentException("탈퇴한 회원의 이메일입니다. 다른 이메일을 사용해주세요.");
+            }
             throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
         }
+        
+        // 4-1. 전화번호 중복 확인 (탈퇴한 회원 포함)
+        String phoneNumber = normalizePhoneNumber(request.getPhone());
+        log.info("회원가입 전화번호 중복 체크 - phoneNumber: {}", phoneNumber);
+        
+        // DB에 저장된 전화번호는 이미 정규화된 형식이므로 직접 비교
+        List<User> existingUsersByPhone = userRepository.findByPhone(phoneNumber);
+        
+        if (!existingUsersByPhone.isEmpty()) {
+            // 활성화된 회원이 있는지 확인
+            boolean hasActiveUser = existingUsersByPhone.stream()
+                    .anyMatch(u -> u.getDeletedAt() == null);
+            
+            if (hasActiveUser) {
+                log.warn("전화번호 중복 발견 (활성 회원) - phoneNumber: {}, count: {}", 
+                        phoneNumber, existingUsersByPhone.size());
+                throw new IllegalArgumentException("이미 가입된 휴대전화번호입니다.");
+            } else {
+                log.warn("전화번호 중복 발견 (탈퇴 회원만) - phoneNumber: {}, count: {}", 
+                        phoneNumber, existingUsersByPhone.size());
+                throw new IllegalArgumentException("탈퇴한 회원의 휴대전화번호입니다. 다른 번호를 사용해주세요.");
+            }
+        }
+        
+        log.info("전화번호 중복 체크 통과 - phoneNumber: {}", phoneNumber);
         
         // 5. 이메일 인증 여부 확인
         // 카카오 회원가입의 경우 인증 레코드가 없으면 자동 생성
@@ -129,7 +161,6 @@ public class AuthService {
         }
         
         // 6. 전화번호 인증 여부 확인
-        String phoneNumber = normalizePhoneNumber(request.getPhone());
         
         // 최신 인증 레코드 조회 (이력이 여러 개일 수 있으므로 최신 것만)
         var phoneVerification = smsVerificationRepository.findTopByPhoneNumberOrderByCreatedAtDesc(phoneNumber);

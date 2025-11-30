@@ -4,6 +4,7 @@ import com.solarmatch.solarmatch.domain.auth.dto.*;
 import com.solarmatch.solarmatch.domain.auth.service.AuthService;
 import com.solarmatch.solarmatch.global.dto.ApiResponse;
 import com.solarmatch.solarmatch.global.util.JwtUtil;
+import jakarta.validation.Valid;
 
 import java.util.List;
 import io.swagger.v3.oas.annotations.Operation;
