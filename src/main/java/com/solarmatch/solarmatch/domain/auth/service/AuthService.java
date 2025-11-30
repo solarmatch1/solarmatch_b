@@ -7,6 +7,8 @@ import com.solarmatch.solarmatch.domain.auth.entity.User;
 import com.solarmatch.solarmatch.domain.auth.repository.PasswordResetTokenRepository;
 import com.solarmatch.solarmatch.domain.auth.repository.RefreshTokenRepository;
 import com.solarmatch.solarmatch.domain.auth.repository.UserRepository;
+import com.solarmatch.solarmatch.domain.contract.dto.ContractCaseResponse;
+import com.solarmatch.solarmatch.domain.contract.service.ContractService;
 import com.solarmatch.solarmatch.domain.email.entity.EmailVerification;
 import com.solarmatch.solarmatch.domain.email.repository.EmailVerificationRepository;
 import com.solarmatch.solarmatch.domain.email.service.EmailService;
@@ -46,6 +48,7 @@ public class AuthService {
     private final PartnerRepository partnerRepository;
     private final ImageRepository imageRepository;
     private final KakaoOAuthService kakaoOAuthService;
+    private final ContractService contractService;
 
     @Value("${app.frontend.reset-password-url:https://www.solarmatch.co.kr/reset-password}")
     private String resetPasswordBaseUrl;
@@ -589,7 +592,16 @@ public class AuthService {
             }
         }
         
-        // 6. 응답 생성
+        // 6. 파트너인 경우 최신 시공사례 3개 조회
+        List<ContractCaseResponse> recentContractCases = null;
+        if (partnerOptional.isPresent() && role.equals(User.Role.PARTNER.name())) {
+            Partner partner = partnerOptional.get();
+            recentContractCases = contractService.getRecentContractCasesByPartner(partner.getId(), 3);
+            log.info("파트너 시공사례 조회 완료 - partnerId={}, count={}", 
+                    partner.getId(), recentContractCases != null ? recentContractCases.size() : 0);
+        }
+        
+        // 7. 응답 생성
         return UserInfoResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
@@ -601,6 +613,7 @@ public class AuthService {
                 .createdAt(user.getCreatedAt())
                 .partnerStatus(partnerStatus)
                 .partner(partnerResponse)
+                .recentContractCases(recentContractCases)
                 .build();
     }
     

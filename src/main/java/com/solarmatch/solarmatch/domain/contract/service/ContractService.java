@@ -16,7 +16,9 @@ import com.solarmatch.solarmatch.domain.quote.entity.Quote;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -369,6 +371,37 @@ public class ContractService {
         List<Contract> contracts = contractRepository.findByPartnerIdAndIsActiveTrueAndDeletedAtIsNullOrderByContractDateDesc(partnerId);
 
         return contracts.stream()
+                .map(contract -> {
+                    // 대표 사진 조회 (활성화된 사진 중 created_at이 가장 빠른 첫 번째 사진)
+                    String representativePhotoUrl = contractPhotoRepository
+                            .findByContractIdAndIsActiveTrueAndDeletedAtIsNullOrderByCreatedAtAsc(contract.getId())
+                            .stream()
+                            .findFirst()
+                            .map(photo -> photo.getImage().getUrl())
+                            .orElse(null);
+
+                    Quote quote = contract.getQuote();
+
+                    return ContractCaseResponse.builder()
+                            .contractId(contract.getId())
+                            .title(buildBidName(quote))
+                            .baseAddress(quote.getBaseAddress())
+                            .detailAddress(quote.getDetailAddress())
+                            .plannedCapacity(quote.getPlannedCapacity())
+                            .representativePhotoUrl(representativePhotoUrl)
+                            .build();
+                })
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 파트너별 최신 계약 목록 조회 (시공 사례용 - 최신 N개)
+     */
+    public List<ContractCaseResponse> getRecentContractCasesByPartner(Integer partnerId, int limit) {
+        Pageable pageable = PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, "contractDate"));
+        Page<Contract> contracts = contractRepository.findByPartnerIdAndIsActiveTrueAndDeletedAtIsNull(partnerId, pageable);
+
+        return contracts.getContent().stream()
                 .map(contract -> {
                     // 대표 사진 조회 (활성화된 사진 중 created_at이 가장 빠른 첫 번째 사진)
                     String representativePhotoUrl = contractPhotoRepository

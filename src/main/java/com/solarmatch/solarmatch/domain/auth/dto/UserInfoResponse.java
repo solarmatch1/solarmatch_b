@@ -1,5 +1,6 @@
 package com.solarmatch.solarmatch.domain.auth.dto;
 
+import com.solarmatch.solarmatch.domain.contract.dto.ContractCaseResponse;
 import com.solarmatch.solarmatch.domain.partner.dto.PartnerResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -8,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 사용자 정보 응답 DTO
@@ -60,5 +62,8 @@ public class UserInfoResponse {
 
     @Schema(description = "파트너 정보 (파트너인 경우에만 포함)", example = "null")
     private PartnerResponse partner;
+
+    @Schema(description = "시공사례 최신 3개 (파트너인 경우에만 포함)", example = "null")
+    private List<ContractCaseResponse> recentContractCases;
 }
 
