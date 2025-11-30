@@ -76,14 +76,15 @@ public interface BidRepository extends JpaRepository<Bid, Integer> {
     /**
      * 일간 입찰 건수 통계 (날짜별 그룹화)
      * 한국 시간대(Asia/Seoul) 기준으로 날짜 비교
+     * serverTimezone=Asia/Seoul 설정으로 JDBC가 이미 변환하므로 DATE 함수만 사용
      */
-    @Query(value = "SELECT CAST(DATE(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul')) AS DATE) as date, COUNT(b.id) as count " +
+    @Query(value = "SELECT CAST(DATE(b.created_at) AS DATE) as date, COUNT(b.id) as count " +
            "FROM bids b " +
            "WHERE b.is_active = 1 AND b.deleted_at IS NULL " +
-           "AND DATE(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul')) >= :startDate " +
-           "AND DATE(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul')) <= :endDate " +
-           "GROUP BY DATE(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul')) " +
-           "ORDER BY DATE(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul')) ASC", nativeQuery = true)
+           "AND DATE(b.created_at) >= :startDate " +
+           "AND DATE(b.created_at) <= :endDate " +
+           "GROUP BY DATE(b.created_at) " +
+           "ORDER BY DATE(b.created_at) ASC", nativeQuery = true)
     List<Object[]> countDailyBids(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
@@ -91,14 +92,15 @@ public interface BidRepository extends JpaRepository<Bid, Integer> {
     /**
      * 주간 입찰 건수 통계 (주별 그룹화)
      * 한국 시간대(Asia/Seoul) 기준으로 날짜 비교
+     * serverTimezone=Asia/Seoul 설정으로 JDBC가 이미 변환하므로 DATE 함수만 사용
      */
-    @Query(value = "SELECT YEARWEEK(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul'), 1) as week, COUNT(b.id) as count " +
+    @Query(value = "SELECT YEARWEEK(b.created_at, 1) as week, COUNT(b.id) as count " +
            "FROM bids b " +
            "WHERE b.is_active = 1 AND b.deleted_at IS NULL " +
-           "AND DATE(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul')) >= :startDate " +
-           "AND DATE(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul')) <= :endDate " +
-           "GROUP BY YEARWEEK(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul'), 1) " +
-           "ORDER BY YEARWEEK(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul'), 1) ASC", nativeQuery = true)
+           "AND DATE(b.created_at) >= :startDate " +
+           "AND DATE(b.created_at) <= :endDate " +
+           "GROUP BY YEARWEEK(b.created_at, 1) " +
+           "ORDER BY YEARWEEK(b.created_at, 1) ASC", nativeQuery = true)
     List<Object[]> countWeeklyBids(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
@@ -106,14 +108,15 @@ public interface BidRepository extends JpaRepository<Bid, Integer> {
     /**
      * 월간 입찰 건수 통계 (월별 그룹화)
      * 한국 시간대(Asia/Seoul) 기준으로 날짜 비교
+     * serverTimezone=Asia/Seoul 설정으로 JDBC가 이미 변환하므로 DATE 함수만 사용
      */
-    @Query(value = "SELECT DATE_FORMAT(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul'), '%Y-%m') as month, COUNT(b.id) as count " +
+    @Query(value = "SELECT DATE_FORMAT(b.created_at, '%Y-%m') as month, COUNT(b.id) as count " +
            "FROM bids b " +
            "WHERE b.is_active = 1 AND b.deleted_at IS NULL " +
-           "AND DATE(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul')) >= :startDate " +
-           "AND DATE(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul')) <= :endDate " +
-           "GROUP BY DATE_FORMAT(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul'), '%Y-%m') " +
-           "ORDER BY DATE_FORMAT(CONVERT_TZ(b.created_at, 'UTC', 'Asia/Seoul'), '%Y-%m') ASC", nativeQuery = true)
+           "AND DATE(b.created_at) >= :startDate " +
+           "AND DATE(b.created_at) <= :endDate " +
+           "GROUP BY DATE_FORMAT(b.created_at, '%Y-%m') " +
+           "ORDER BY DATE_FORMAT(b.created_at, '%Y-%m') ASC", nativeQuery = true)
     List<Object[]> countMonthlyBids(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);

@@ -399,15 +399,22 @@ public class UserAdminService {
     public TodayRegistrationStatsResponse getTodayRegistrationStats() {
         // 한국 시간대(Asia/Seoul) 기준으로 오늘 날짜 계산
         // EC2 인스턴스는 리전과 관계없이 기본 시간대가 UTC이므로 명시적으로 한국 시간대 사용
-        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        java.time.ZoneId koreaZone = java.time.ZoneId.of("Asia/Seoul");
+        LocalDate today = LocalDate.now(koreaZone);
         
-        log.info("오늘 가입 고객 통계 조회 - 기준 날짜 (한국 시간): {}", today);
+        // 오늘 00:00:00 ~ 23:59:59.999 범위 계산 (한국 시간 기준)
+        // serverTimezone=Asia/Seoul 설정으로 JDBC가 자동 변환하므로 한국 시간으로 직접 계산
+        java.time.LocalDateTime startDateTime = today.atStartOfDay();
+        java.time.LocalDateTime endDateTime = today.plusDays(1).atStartOfDay();
+        
+        log.info("오늘 가입 고객 통계 조회 - 기준 날짜 (한국 시간): {}, 범위: {} ~ {}", 
+                today, startDateTime, endDateTime);
         
         // 오늘 가입한 전체 회원 수
-        Long total = userRepository.countTodayRegistrations(today);
+        Long total = userRepository.countTodayRegistrations(startDateTime, endDateTime);
         
         // 오늘 승인된 파트너 수
-        Long partner = partnerRepository.countTodayApprovedPartners(today);
+        Long partner = partnerRepository.countTodayApprovedPartners(startDateTime, endDateTime);
         
         log.info("오늘 가입 고객 통계 조회 - 전체: {}, 파트너: {}", total, partner);
         

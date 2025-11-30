@@ -118,12 +118,16 @@ public interface UserRepository extends JpaRepository<User, Integer> {
      * 오늘 가입한 전체 회원 수 조회 (관리자용)
      * ADMIN 제외, 탈퇴한 회원 제외
      * 한국 시간대(Asia/Seoul) 기준으로 날짜 비교
+     * 날짜 범위로 비교 (00:00:00 ~ 23:59:59)
      */
-    @Query(value = "SELECT COUNT(u) FROM users u " +
+    @Query(value = "SELECT COUNT(*) FROM users u " +
            "WHERE u.role != 'ADMIN' " +
            "AND u.deleted_at IS NULL " +
-           "AND DATE(CONVERT_TZ(u.created_at, 'UTC', 'Asia/Seoul')) = :date", 
+           "AND u.created_at >= :startDateTime " +
+           "AND u.created_at < :endDateTime", 
            nativeQuery = true)
-    Long countTodayRegistrations(@Param("date") LocalDate date);
+    Long countTodayRegistrations(
+            @Param("startDateTime") java.time.LocalDateTime startDateTime,
+            @Param("endDateTime") java.time.LocalDateTime endDateTime);
 }
 

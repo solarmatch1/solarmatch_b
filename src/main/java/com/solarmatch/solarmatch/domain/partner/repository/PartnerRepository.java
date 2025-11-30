@@ -114,13 +114,17 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
      * 오늘 승인된 파트너 수 조회 (관리자용)
      * 삭제되지 않은 파트너만, APPROVED 상태만
      * 한국 시간대(Asia/Seoul) 기준으로 날짜 비교
+     * 날짜 범위로 비교 (00:00:00 ~ 23:59:59)
      */
-    @Query(value = "SELECT COUNT(p) FROM partners p " +
+    @Query(value = "SELECT COUNT(*) FROM partners p " +
            "WHERE p.deleted_at IS NULL " +
            "AND p.status = 'APPROVED' " +
            "AND p.approved_at IS NOT NULL " +
-           "AND DATE(CONVERT_TZ(p.approved_at, 'UTC', 'Asia/Seoul')) = :date",
+           "AND p.approved_at >= :startDateTime " +
+           "AND p.approved_at < :endDateTime",
            nativeQuery = true)
-    Long countTodayApprovedPartners(@Param("date") LocalDate date);
+    Long countTodayApprovedPartners(
+            @Param("startDateTime") java.time.LocalDateTime startDateTime,
+            @Param("endDateTime") java.time.LocalDateTime endDateTime);
 }
 
