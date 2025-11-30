@@ -270,7 +270,7 @@ public class BidService {
                     Long count = ((Number) result[1]).longValue();
                     totalCount += count;
                     dataList.add(BidStatisticsResponse.StatisticsData.builder()
-                            .label(date.getDayOfMonth() + "일")
+                            .label(date.getMonthValue() + "월 " + date.getDayOfMonth() + "일")
                             .date(date.format(DateTimeFormatter.ISO_LOCAL_DATE))
                             .count(count)
                             .build());

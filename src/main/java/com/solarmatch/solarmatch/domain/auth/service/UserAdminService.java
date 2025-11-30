@@ -397,7 +397,11 @@ public class UserAdminService {
      * - 파트너: 오늘 승인된 파트너 수
      */
     public TodayRegistrationStatsResponse getTodayRegistrationStats() {
-        LocalDate today = LocalDate.now();
+        // 한국 시간대(Asia/Seoul) 기준으로 오늘 날짜 계산
+        // EC2 인스턴스는 리전과 관계없이 기본 시간대가 UTC이므로 명시적으로 한국 시간대 사용
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        
+        log.info("오늘 가입 고객 통계 조회 - 기준 날짜 (한국 시간): {}", today);
         
         // 오늘 가입한 전체 회원 수
         Long total = userRepository.countTodayRegistrations(today);

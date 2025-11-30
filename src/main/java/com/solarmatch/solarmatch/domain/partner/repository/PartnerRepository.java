@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -112,12 +113,14 @@ public interface PartnerRepository extends JpaRepository<Partner, Integer> {
     /**
      * 오늘 승인된 파트너 수 조회 (관리자용)
      * 삭제되지 않은 파트너만, APPROVED 상태만
+     * 한국 시간대(Asia/Seoul) 기준으로 날짜 비교
      */
-    @Query("SELECT COUNT(p) FROM Partner p " +
-           "WHERE p.deletedAt IS NULL " +
+    @Query(value = "SELECT COUNT(p) FROM partners p " +
+           "WHERE p.deleted_at IS NULL " +
            "AND p.status = 'APPROVED' " +
-           "AND p.approvedAt IS NOT NULL " +
-           "AND DATE(p.approvedAt) = :date")
-    Long countTodayApprovedPartners(LocalDate date);
+           "AND p.approved_at IS NOT NULL " +
+           "AND DATE(CONVERT_TZ(p.approved_at, 'UTC', 'Asia/Seoul')) = :date",
+           nativeQuery = true)
+    Long countTodayApprovedPartners(@Param("date") LocalDate date);
 }
 

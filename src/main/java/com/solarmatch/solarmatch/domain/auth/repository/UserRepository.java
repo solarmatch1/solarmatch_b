@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -116,11 +117,13 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     /**
      * 오늘 가입한 전체 회원 수 조회 (관리자용)
      * ADMIN 제외, 탈퇴한 회원 제외
+     * 한국 시간대(Asia/Seoul) 기준으로 날짜 비교
      */
-    @Query("SELECT COUNT(u) FROM User u " +
+    @Query(value = "SELECT COUNT(u) FROM users u " +
            "WHERE u.role != 'ADMIN' " +
-           "AND u.deletedAt IS NULL " +
-           "AND DATE(u.createdAt) = :date")
-    Long countTodayRegistrations(LocalDate date);
+           "AND u.deleted_at IS NULL " +
+           "AND DATE(CONVERT_TZ(u.created_at, 'UTC', 'Asia/Seoul')) = :date", 
+           nativeQuery = true)
+    Long countTodayRegistrations(@Param("date") LocalDate date);
 }
 
