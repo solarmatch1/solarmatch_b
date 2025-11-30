@@ -94,5 +94,36 @@ public interface QuoteRepository extends JpaRepository<Quote, Integer> {
             @Param("installationType") Quote.InstallationType installationType,
             @Param("structureType") Quote.StructureType structureType,
             Pageable pageable);
+
+    /**
+     * 사용자 ID, 상태, 설치 방식, 구조 타입으로 견적 목록 조회 (동적 필터링 - 내 신청용)
+     */
+    @Query("SELECT q FROM Quote q WHERE q.isActive = true AND q.deletedAt IS NULL " +
+           "AND q.userId = :userId " +
+           "AND (:status IS NULL OR q.status = :status) " +
+           "AND (:installationType IS NULL OR q.installationType = :installationType) " +
+           "AND (:structureType IS NULL OR q.structureType = :structureType) " +
+           "ORDER BY q.bidStartDate DESC")
+    Page<Quote> findQuotesByUserIdWithFilters(
+            @Param("userId") Integer userId,
+            @Param("status") Quote.Status status,
+            @Param("installationType") Quote.InstallationType installationType,
+            @Param("structureType") Quote.StructureType structureType,
+            Pageable pageable);
+
+    /**
+     * 파트너가 입찰한 견적 ID 목록으로 필터링된 견적 조회 (동적 필터링 - 내 입찰용)
+     */
+    @Query("SELECT q FROM Quote q WHERE q.id IN :quoteIds AND q.isActive = true AND q.deletedAt IS NULL " +
+           "AND (:status IS NULL OR q.status = :status) " +
+           "AND (:installationType IS NULL OR q.installationType = :installationType) " +
+           "AND (:structureType IS NULL OR q.structureType = :structureType) " +
+           "ORDER BY q.bidStartDate DESC")
+    Page<Quote> findQuotesByIdsWithFilters(
+            @Param("quoteIds") List<Integer> quoteIds,
+            @Param("status") Quote.Status status,
+            @Param("installationType") Quote.InstallationType installationType,
+            @Param("structureType") Quote.StructureType structureType,
+            Pageable pageable);
 }
 

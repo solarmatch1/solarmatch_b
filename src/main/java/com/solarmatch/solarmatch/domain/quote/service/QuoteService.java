@@ -265,10 +265,23 @@ public class QuoteService {
 
         Page<Quote> quotes;
 
+        // 상태, 설치 방식, 구조 타입 변환 (공통)
+        Quote.Status statusEnum = null;
+        if (status != null && !status.trim().isEmpty()) {
+            try {
+                statusEnum = Quote.Status.valueOf(status.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                log.warn("유효하지 않은 상태 값: {}", status);
+            }
+        }
+
+        Quote.InstallationType instType = convertInstallationType(installationType);
+        Quote.StructureType structType = convertStructureType(structureType);
+
         // 내 신청만 보기 (일반 사용자) 또는 내 입찰만 보기 (파트너)
         if (Boolean.TRUE.equals(myApplication) && userId != null) {
             if ("PARTNER".equals(role)) {
-                // 파트너인 경우: 파트너 ID를 가져와서 입찰한 견적만 조회
+                // 파트너인 경우: 파트너 ID를 가져와서 입찰한 견적만 조회 (필터 적용)
                 var partnerOpt = partnerRepository.findByUserIdAndDeletedAtIsNull(userId);
                 if (partnerOpt.isPresent()) {
                     Integer partnerId = partnerOpt.get().getId();
@@ -277,31 +290,20 @@ public class QuoteService {
                         // 입찰한 견적이 없으면 빈 페이지 반환
                         quotes = Page.empty(pageable);
                     } else {
-                        quotes = quoteRepository.findByIdInAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(quoteIds, pageable);
+                        // 필터 적용하여 조회
+                        quotes = quoteRepository.findQuotesByIdsWithFilters(quoteIds, statusEnum, instType, structType, pageable);
                     }
                 } else {
                     // 파트너 정보가 없으면 빈 페이지 반환
                     quotes = Page.empty(pageable);
                 }
             } else {
-                // 일반 사용자인 경우: 내가 요청한 견적만 조회
-                quotes = quoteRepository.findByUserIdAndIsActiveTrueAndDeletedAtIsNullOrderByBidStartDateDesc(userId, pageable);
+                // 일반 사용자인 경우: 내가 요청한 견적만 조회 (필터 적용)
+                quotes = quoteRepository.findQuotesByUserIdWithFilters(userId, statusEnum, instType, structType, pageable);
             }
         }
         // 필터 조합 (status, installationType, structureType)
         else {
-            Quote.Status statusEnum = null;
-            if (status != null && !status.trim().isEmpty()) {
-                try {
-                    statusEnum = Quote.Status.valueOf(status.toUpperCase());
-                } catch (IllegalArgumentException e) {
-                    log.warn("유효하지 않은 상태 값: {}", status);
-                }
-            }
-
-            Quote.InstallationType instType = convertInstallationType(installationType);
-            Quote.StructureType structType = convertStructureType(structureType);
-
             // 동적 필터링 쿼리 사용
             quotes = quoteRepository.findQuotesWithFilters(statusEnum, instType, structType, pageable);
         }
