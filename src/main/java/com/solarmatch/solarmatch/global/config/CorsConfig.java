@@ -24,17 +24,12 @@ public class CorsConfig {
         // 자격 증명 허용 (쿠키, 인증 헤더 등)
         config.setAllowCredentials(true);
 
-        // 허용할 출처 (로컬 개발 환경)
+        // 허용할 출처
         config.setAllowedOriginPatterns(Arrays.asList(
-                "http://localhost:*",
-                "https://localhost:*",
-                "http://127.0.0.1:*",
-                "https://127.0.0.1:*",
                 "https://api.solarmatch.co.kr",
                 "https://www.solarmatch.co.kr",
                 "https://solarmatch.co.kr",
-                "https://admin.solarmatch.co.kr",
-                "https://solarmatch-monorepo-admin.vercel.app"
+                "https://admin.solarmatch.co.kr"
         ));
 
         // 허용할 HTTP 메서드
